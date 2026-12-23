@@ -30,16 +30,16 @@ function paperFrame(photo: Size, mx: number, my: number, lip: number,
 // All source rectangles are in photo pixels. Pick the layout from the room
 // available before zoom so the print can't appear or vanish mid-sentence.
 export function cameraFrame(
-  photo: Size, mouth: Mouth, frameWidth: number | undefined, tape: TapeNumber, ms: number,
+  photo: Size, mouth: Mouth, frameWidth: number | undefined, tape: TapeNumber, ms: number, bump = 0,
 ) {
   const s = ms / 1000;
   const ramp = (start: number, length: number) => Math.max(0, Math.min(1, (s - start) / length));
   const shake = { 1: 1, 2: 0.46, 3: 0.08 }[tape];
   const zoom = 1 + shake * (0.16 * ramp(2.13, 0.38) - 0.08 * ramp(2.72, 0.19));
-  const dx = shake * (Math.sin(2.9 * s) * 0.013 + Math.sin(8 * s) * 0.003);
-  const dy = shake * (Math.sin(4.5 * s) * 0.011 + Math.sin(12.8 * s) * 0.003);
+  const dx = 0.014 * bump + shake * (Math.sin(2.9 * s) * 0.013 + Math.sin(8 * s) * 0.003);
+  const dy = -0.021 * bump + shake * (Math.sin(4.5 * s) * 0.011 + Math.sin(12.8 * s) * 0.003);
 
-  const focus = shake * (ramp(3.93, 0.16) - ramp(4.1, 0.25));
+  const focus = shake * (ramp(1.05, 0.16) - ramp(1.22, 0.25));
   const mx = mouth.x * photo.width;
   const my = mouth.y * photo.height;
   const lip = mouth.width * photo.width;

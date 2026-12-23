@@ -1,27 +1,34 @@
 import { useEffect, useRef, useState } from "react";
-import type { Timeline } from "./tapeTiming";
+import { speechCue, type Timeline } from "./tapeTiming";
 
-type WordMark = { at: number; start: number; end: number };
-
-export function englishVoice<T extends Pick<SpeechSynthesisVoice, "lang" | "default">>(voices: readonly T[]) {
+type Voice = Pick<SpeechSynthesisVoice, "lang" | "default"> & { localService?: boolean };
+export function castVoices<T extends Voice>(voices: readonly T[]) {
   const english = voices.filter(v => /^en(?:[-_]|$)/i.test(v.lang));
-  return english.find(v => v.default) ?? english[0];
+  const boss = english.find(v => v.default) ?? english[0];
+  if (!boss) return;
+  const others = english.filter(v => v !== boss);
+  const toy = others.filter(v => v.localService).at(-1) ?? others.at(-1) ?? boss;
+  const remaining = others.filter(v => v !== toy);
+  const kevin = remaining.find(v => v.localService) ?? remaining[0] ?? boss;
+  return { Toy: toy, Kevin: kevin, Boss: boss };
 }
 
-export function useSpeech(
-  timeline: Timeline, position: { current: number }, enabled: boolean,
-  setSpeaking: (speaking: boolean) => void,
-) {
-  const waiting = useRef(false);
-  const [mark, setMark] = useState<WordMark>();
-  const [speaker, setSpeaker] = useState<SpeechSynthesisVoice>();
+const delivery = {
+  Toy: { pitch: 1.55, rate: 1.86 },
+  Kevin: { pitch: 1, rate: 1.25 },
+  Boss: { pitch: 0.7, rate: 0.94 },
+};
+
+export function useSpeech(timeline: Timeline, position: { current: number }, enabled: boolean) {
+  const [cast, setCast] = useState<ReturnType<typeof castVoices<SpeechSynthesisVoice>>>();
   const [failed, setFailed] = useState(false);
+  const advance = useRef<((dt: number) => number) | null>(null);
   useEffect(() => {
     try {
       if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
       const synth = window.speechSynthesis;
       const voices = () => {
-        try { setSpeaker(englishVoice(synth.getVoices())); }
+        try { setCast(castVoices(synth.getVoices())); }
         catch { setFailed(true); }
       };
       voices();
@@ -33,56 +40,85 @@ export function useSpeech(
   }, []);
 
   useEffect(() => {
-    setMark(undefined);
-    if (!speaker || failed || !enabled) return;
-    const words = timeline.cues.flatMap(c => c.words).filter(w => w.end > position.current);
-    if (!words.length) return;
-    let timeout: number | undefined;
-    try {
-      const voice = new SpeechSynthesisUtterance(words.map(w => w.text).join(" "));
-      voice.voice = speaker;
-      voice.lang = speaker.lang;
-      voice.pitch = 1.55;
-      voice.rate = 1.23;
-      waiting.current = true;
-      timeout = window.setTimeout(() => setFailed(true), 2000);
-      voice.onstart = () => {
-        clearTimeout(timeout);
-        waiting.current = false;
-        setSpeaking(true);
-      };
+    if (!cast || failed || !enabled) return;
+    const { lines, duration } = timeline;
+    let index = lines.findIndex(line => line.end > position.current);
+    let voice: SpeechSynthesisUtterance | undefined;
+    let timeout: number;
+    let stopAt = duration;
+    let latency = 0;
+    let waitForWord = 0;
+    let loading = position.current === 0;
 
-      // Some voices supply word boundaries. Anchor each beat to the real
-      // word, keeping its jaw shut if the voice pauses before the next one.
-      voice.onboundary = event => {
-        if (event.name !== "word") return;
-        let offset = 0;
-        for (const { text, start, end } of words) {
-          if (event.charIndex < offset + text.length) {
-            setMark({ at: position.current, start, end });
-            break;
-          }
-          offset += text.length + 1;
-        }
-      };
-      voice.onend = () => {
-        setSpeaking(false);
-        setMark({ at: position.current, start: timeline.duration, end: timeline.duration });
-      };
-      voice.onerror = () => setFailed(true);
-      speechSynthesis.speak(voice);
-      return () => {
+    function speak(line: Timeline["lines"][number]) {
+      // A seek or a return from off screen resumes at the current word.
+      const first = line.words.find(word => word.end > position.current)!;
+      const utterance = new SpeechSynthesisUtterance(line.text.slice(first.offset));
+      voice = utterance;
+      utterance.voice = cast![line.speaker];
+      utterance.lang = utterance.voice.lang;
+      Object.assign(utterance, delivery[line.speaker]);
+      const requested = performance.now();
+      const fail = () => setFailed(true);
+      timeout = window.setTimeout(fail, 2500);
+      stopAt = loading ? 0 : Math.max(position.current, line.start - 1);
+
+      utterance.onstart = () => {
         clearTimeout(timeout);
-        waiting.current = false;
-        setSpeaking(false);
+        timeout = window.setTimeout(fail, line.end - line.start + 3500);
+        latency = Math.min(100, performance.now() - requested);
+        // Some engines announce the utterance a fraction of a second
+        // before its first word. Give the real boundary a chance to lead.
+        loading = false;
+        waitForWord = 180;
+        stopAt = line.end;
+      };
+      // A native voice can pause much longer than the estimated punctuation
+      // gap. Wait with the mouth closed until it actually reaches the word.
+      utterance.onboundary = event => {
+        if (event.name !== "word") return;
+        const cue = speechCue(timeline, index, first.offset + event.charIndex, position.current);
+        if (!cue) return;
+        waitForWord = 0;
+        position.current = cue.start;
+        stopAt = cue.stopAt;
+      };
+      utterance.onend = () => {
+        clearTimeout(timeout);
+        position.current = Math.max(line.end, position.current);
+        loading = false;
+        index++;
+        waitForWord = 0;
+        voice = undefined;
+      };
+      utterance.onerror = fail;
+      speechSynthesis.speak(utterance);
+    }
+
+    // Count the native engine's trailing silence and measured startup delay
+    // toward the gap. Never show a new speaker until their voice starts.
+    advance.current = dt => {
+      const line = lines[index];
+      if (waitForWord > 0) {
+        waitForWord -= dt;
+        // Voices without word events follow the estimated line timing.
+        if (waitForWord <= 0 && line) return Math.max(position.current, line.start);
+        return position.current;
+      }
+      const next = position.current + dt;
+      if (!voice && line && (loading || next + latency >= line.start)) {
+        try { speak(line); } catch { setFailed(true); }
+      }
+      return voice ? Math.min(next, stopAt) : next;
+    };
+    return () => {
+      advance.current = null;
+      clearTimeout(timeout);
+      if (voice) {
         voice.onstart = voice.onerror = voice.onboundary = voice.onend = null;
         speechSynthesis.cancel();
-      };
-    } catch {
-      clearTimeout(timeout);
-      waiting.current = false;
-      setFailed(true);
-    }
-  }, [speaker, failed, enabled, position, timeline, setSpeaking]);
-  return { canSpeak: !!speaker && !failed, waiting, mark };
+      }
+    };
+  }, [cast, failed, enabled, position, timeline]);
+  return { canSpeak: !!cast && !failed, advance };
 }

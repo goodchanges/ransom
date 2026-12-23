@@ -118,7 +118,12 @@ export const events = query({
     if (!row) return [];
     const page = await ctx.db.query("events").withIndex("by_case",
       q => q.eq("caseId", row._id).lt("sequence", before ?? row.eventCount + 1)).order("desc").take(100);
-    return page.reverse().map(({ sequence, at, kind, speaker, text }) => ({ sequence, at, kind, speaker, text }));
+    return page.reverse().map(event => {
+      const { sequence, at } = event;
+      return "scene" in event
+        ? { sequence, at, kind: event.kind, scene: event.scene }
+        : { sequence, at, kind: event.kind, speaker: event.speaker, text: event.text };
+    });
   },
 });
 

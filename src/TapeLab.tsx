@@ -1,6 +1,7 @@
 import { useEffect, useState, type PointerEvent } from "react";
 import { TapePlayer, type TapeProps } from "./components/TapePlayer";
-import { samples, sampleScript } from "./samples";
+import { sceneText, type Scene } from "../convex/lib/lines";
+import { samples, sampleScene } from "./samples";
 import { teddyCrops } from "./labCrops";
 import "./TapeLab.css";
 
@@ -121,6 +122,17 @@ function useCroppedPhotos() {
   return photos;
 }
 
+function parseScene(script: string): Scene | undefined {
+  const lines: Scene[number][] = [];
+  for (const row of script.trim().split(/\r?\n/)) {
+    const [speaker, ...parts] = row.split(":");
+    const text = parts.join(":").trim();
+    if (!text || (speaker !== "Toy" && speaker !== "Kevin" && speaker !== "Boss")) return;
+    lines.push({ speaker, text });
+  }
+  return lines.length === 3 ? lines : undefined;
+}
+
 const inputs = [...samples, ...teddyCrops];
 
 export default function TapeLab() {
@@ -128,14 +140,16 @@ export default function TapeLab() {
   const [selected, setSelected] = useState(1);
   const [tape, setTape] = useState<Tape>(1);
   const [edits, setEdits] = useState(() => inputs.map((s, i) => ({
-    mouth: s.mouth as Mouth, scripts: tapes.map(n => sampleScript(samples[i] ?? samples[1], n)),
+    mouth: s.mouth as Mouth, scripts: tapes.map(n => sceneText(sampleScene(samples[i] ?? samples[1], n))),
   })));
   const sample = inputs[selected]!;
   const photo = "photo" in sample ? sample.photo : photos[selected - samples.length]!;
   const edit = edits[selected]!;
   const { mouth, scripts } = edit;
   const script = scripts[tape - 1]!;
-  const settings: TapeProps = { photo, mouth, script, tapeNumber: tape };
+  const parsed = parseScene(script);
+  const scene = parsed ?? sampleScene(samples[selected] ?? samples[1], tape);
+  const settings: TapeProps = { photo, mouth, scene, tapeNumber: tape };
   if ("frameWidth" in sample) settings.frameWidth = sample.frameWidth;
 
   function update(changes: Partial<typeof edit>) {
@@ -186,15 +200,17 @@ export default function TapeLab() {
             value={(mouth.width * 100).toFixed(1)} aria-valuetext={pct(mouth.width)}
             onChange={e => setMouth({ ...mouth, width: Number(e.target.value) / 100 })} />
           <div className="row script-row">
-            <h2><label htmlFor="script">Script</label></h2>
+            <h2><label htmlFor="script">Scene</label></h2>
             <div role="group" aria-label="Choose tape">
               {tapes.map(n => <button key={n} type="button" aria-pressed={n === tape}
                 aria-label={`Tape ${n}`} onClick={() => setTape(n)}>{n}</button>)}
             </div>
           </div>
-          <textarea id="script" rows={4} value={script}
+          <p id="format">Write three lines using Toy, Kevin or Boss. For example, “Kevin: pancakes”.</p>
+          <textarea id="script" rows={6} value={script} aria-invalid={!parsed} aria-describedby="format"
             onChange={e => update({ scripts: scripts.map((s, i) => i === tape - 1 ? e.target.value : s) })} />
-          <CopySettings key={JSON.stringify(settings)} settings={settings} />
+          {parsed ? <CopySettings key={JSON.stringify(settings)} settings={settings} />
+            : <p role="status">Finish all three lines to preview your edit. The sample is playing.</p>}
         </section>
       </div>
     </main>

@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { cameraFrame } from "../src/components/tapeScene";
-import { englishVoice } from "../src/components/useSpeech";
+import { castVoices } from "../src/components/useSpeech";
 import { teddyCrops } from "../src/labCrops";
 import { samples } from "../src/samples";
 
@@ -8,15 +8,29 @@ const size = { width: 1280, height: 720 };
 const tapes = [1, 2, 3] as const;
 const times = [0, 750, 2180, 2510, 2580, 2720, 3100, 4090, 7530];
 
-it("selects an English voice, preferring the user's English default", () => {
+it("casts distinct English voices and falls back to the English default", () => {
   const french = { lang: "fr-FR", default: true };
   const british = { lang: "en-GB", default: false };
   const fallback = { lang: "EN_us", default: true };
-  expect(englishVoice([])).toBeUndefined();
-  expect(englishVoice([french, { lang: "eng", default: false }])).toBeUndefined();
-  expect(englishVoice([french, british])).toBe(british);
-  expect(englishVoice([british, fallback])).toBe(fallback);
-  expect(englishVoice([{ lang: "en", default: false }])?.lang).toBe("en");
+  expect(castVoices([])).toBeUndefined();
+  expect(castVoices([french, { lang: "eng", default: false }])).toBeUndefined();
+  expect(castVoices([french, british])).toEqual({ Toy: british, Kevin: british, Boss: british });
+  expect(castVoices([british, fallback])).toEqual({ Toy: british, Kevin: fallback, Boss: fallback });
+  const third = { lang: "en-IN", default: false };
+  expect(castVoices([french, british, fallback, third])).toEqual({ Toy: third, Kevin: british, Boss: fallback });
+  const local = { ...british, localService: true };
+  expect(castVoices([fallback, local, third])?.Toy).toBe(local);
+  expect(castVoices([{ lang: "en", default: false }])?.Toy.lang).toBe("en");
+});
+
+it("lets Kevin bump a full photograph and a paper print without changing the zoom", () => {
+  for (const { width, height, mouth } of teddyCrops) {
+    const photo = { width, height };
+    const before = cameraFrame(photo, mouth, undefined, 3, 2200);
+    const jolted = cameraFrame(photo, mouth, undefined, 3, 2200, 1);
+    expect(jolted.width).toBe(before.width);
+    expect(jolted.print?.cy ?? jolted.y).not.toEqual(before.print?.cy ?? before.y);
+  }
 });
 
 it("settles the camera progressively across the three recordings", () => {
@@ -45,7 +59,7 @@ it.each(samples)("keeps $name's open jaw above the caption even at peak zoom", s
   }
 });
 
-it("leaves room for the sign and toast beside each sample face throughout the zoom", () => {
+it("leaves room for the sign and pancakes beside each sample face throughout the zoom", () => {
   // Approximate outer edges of the heads in the 1280px source photos.
   const heads = [554, 449, 588];
   for (const [i, sample] of samples.entries()) {

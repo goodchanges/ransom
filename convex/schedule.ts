@@ -2,7 +2,7 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx } from "./_generated/server";
-import { lineFor } from "./lib/lines";
+import { lineFor, tapeScene } from "./lib/lines";
 import { applyAction, kevinTimes, proofExpiresAt, tapeTimes, type StoryCase } from "./lib/story";
 import { tapeNumber } from "./schema";
 import { day } from "./usage";
@@ -24,22 +24,24 @@ async function cancelPending(ctx: MutationCtx, jobs: Job[]) {
   }
 }
 
-// Persist one engine step and its ordered lines in the same transaction.
-// Sequence also breaks ties when multiple lines land in the same millisecond.
+// Persist one engine step and its ordered events in the same transaction.
+// Sequence also breaks ties when multiple events land in the same millisecond.
 export async function saveStep(ctx: MutationCtx, row: Case, step: ReturnType<typeof applyAction>) {
   if (step.state === row.story && !step.events.length) return;
   let { eventCount, checkJobs } = row;
   const occurrences = { ...row.occurrences };
   for (const kind of step.events) {
-    const occurrence = occurrences[kind] ?? 0;
-    const line = lineFor(kind, step.state, row.lineSeed, occurrence);
-    occurrences[kind] = occurrence + 1;
-    const eventId = await ctx.db.insert("events", {
-      caseId: row._id, sequence: ++eventCount, at: Date.now(), kind, ...line,
-    });
+    const event = { caseId: row._id, sequence: ++eventCount, at: Date.now() };
     if (kind === "tape1" || kind === "tape2" || kind === "tape3") {
       const number = kind === "tape1" ? 1 : kind === "tape2" ? 2 : 3;
+      const scene = [...tapeScene(row.lineSeed, number)];
+      const eventId = await ctx.db.insert("events", { ...event, kind, scene });
       await ctx.db.insert("tapes", { caseId: row._id, number, eventId });
+    } else {
+      const occurrence = occurrences[kind] ?? 0;
+      const line = lineFor(kind, step.state, row.lineSeed, occurrence);
+      occurrences[kind] = occurrence + 1;
+      await ctx.db.insert("events", { ...event, kind, ...line });
     }
   }
   if (row.story.pendingProof?.id !== step.state.pendingProof?.id) {

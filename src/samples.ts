@@ -1,11 +1,11 @@
-import { lineFor, SAMPLE_TAPE_SEED } from "../convex/lib/lines";
+import { SAMPLE_TAPE_SEED, tapeScene } from "../convex/lib/lines";
 
 // All bundled toys are 1280 × 720 JPEGs.
 export const sampleSize = { width: 1280, height: 720 } as const;
 
 export const samples = [
   {
-    id: "toy-1", name: "Robot", photo: "/samples/toy-1.jpg", seed: 4,
+    id: "toy-1", name: "Robot", photo: "/samples/toy-1.jpg", seed: 1,
     mouth: { x: 0.5, y: 0.324, width: 0.065 }, frameWidth: 0.40,
   },
   {
@@ -13,15 +13,13 @@ export const samples = [
     mouth: { x: 0.5, y: 0.385, width: 0.068 }, frameWidth: 0.60,
   },
   {
-    id: "toy-3", name: "Soldier", photo: "/samples/toy-3.jpg", seed: 1,
+    id: "toy-3", name: "Soldier", photo: "/samples/toy-3.jpg", seed: 2,
     mouth: { x: 0.5, y: 0.284, width: 0.025 }, frameWidth: 0.255,
   },
 ] as const;
 
-export function sampleScript(sample: typeof samples[number], tape: 1 | 2 | 3) {
-  return lineFor(`tape${tape}`, {
-    toyName: sample.name, chore: "Clean your desk", proofObject: "spoon",
-  }, sample.seed).text;
+export function sampleScene(sample: typeof samples[number], tape: 1 | 2 | 3) {
+  return tapeScene(sample.seed, tape);
 }
 
 // These three photos can demonstrate one task. They cannot verify other chores.

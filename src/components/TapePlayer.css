@@ -107,7 +107,23 @@
 }
 .captions:empty { display: none; }
 .spoken { color: #ffdf24; }
+.captions[data-speaker="Boss"] { color: #ffae97; }
+.captions[data-speaker="Kevin"] { color: #75f3fa; }
+.captions b {
+  display: inline-block;
+  margin-right: .6em;
+  padding: .2em .35em;
+  vertical-align: .13em;
+  font-size: .76em;
+  line-height: 1;
+  letter-spacing: .045em;
+  color: #141412;
+  background: #ffae97;
+}
+.captions[data-speaker="Kevin"] b { background: #75f3fa; }
+.captions[data-speaker]:not([data-speaker="Toy"]) .spoken { color: white; }
 .transcript {
+  white-space: pre-line;
   position: absolute;
   width: 1px;
   height: 1px;

@@ -28,10 +28,27 @@ Tone samples:
 
 - Boss: "We have Mr. Buttons. Clean your desk. Tell no one. Or tell people. It's a desk."
 - Kevin: "he likes the blue blanket best"
-- Toy, tape 1: "Please. Just clean the desk. I have a family. It's you. You're the family."
-- Toy, tape 2: "The food is actually very good here."
-- Toy, tape 3: "Kevin tucks me in. When did you last tuck me in?"
 - Accepted: "Clean desk. Spoon confirmed. Kevin is crying."
+
+Tapes are short scenes. The Boss and Kevin interrupt the toy from behind the camera.
+
+Teddy, tape 1
+
+- Toy: I am being treated very badly.
+- Kevin: is the pillow ok
+- Toy: The pillow is lovely, Kevin. I'm filming.
+
+Teddy, tape 2
+
+- Toy: Please hurry. I have lost all hope.
+- Kevin: pancakes
+- Toy: Don't hurry.
+
+Teddy, tape 3
+
+- Boss: Say you want to go home.
+- Toy: I am home.
+- Boss: That's not the line.
 
 Jokes come from specific details and stay short. No puns on "bear", no exclamation-mark enthusiasm, no emoji in the Boss's lines.
 

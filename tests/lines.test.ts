@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { lineFor, SAMPLE_TAPE_SEED } from "../convex/lib/lines";
-import { proofObjects, type StoryEvent } from "../convex/lib/story";
+import { lineFor, SAMPLE_TAPE_SEED, sceneText, tapeScene, type LineEvent } from "../convex/lib/lines";
+import { proofObjects } from "../convex/lib/story";
 
-const events: StoryEvent[] = [
-  "opening", "tape1", "tape2", "tape3", "aside", "warning", "joined", "accepted", "wonBack",
+const events: LineEvent[] = [
+  "opening", "aside", "warning", "joined", "accepted", "wonBack",
   "choreIncomplete", "objectMissing", "bothMissing", "choreUnclear", "objectUnclear",
   "bothUnclear", "incompleteAndUnclearObject", "unclearAndMissingObject",
   "refused", "failed", "honourOffered", "honourAccepted", "honourWonBack",
@@ -18,7 +18,6 @@ describe("seeded lines", () => {
       expect(line).toEqual(lineFor(event, details, seed));
       expect(line.text).not.toMatch(/undefined|\$\{|!|\p{Extended_Pictographic}/u);
       if (line.speaker === "Kevin") expect(line.text).toBe(line.text.toLowerCase());
-      if (event.startsWith("tape")) expect(line.speaker).toBe("Toy");
       seen.add(line.text);
     }
     expect(seen.size).toBe(6);
@@ -96,7 +95,7 @@ describe("the Boss's instructions", () => {
 
 describe("repeatable dialogue", () => {
   it("rotates repeated non-tape events, including non-counting checks", () => {
-    for (const event of events.filter(event => !event.startsWith("tape"))) {
+    for (const event of events) {
       const readings = new Set<string>();
       for (let occurrence = 0; occurrence < 6; occurrence++) {
         const line = lineFor(event, details, 42, occurrence);
@@ -122,23 +121,42 @@ describe("repeatable dialogue", () => {
       }
     }
   });
+});
 
-  it.each([0, 1, 2, 3, 4, 5])("keeps seed %i connected across retries with 15–25 words in 2–3 sentences", seed => {
-    for (const event of ["tape1", "tape2", "tape3"] as const) {
-      const line = lineFor(event, details, seed);
-      expect(lineFor(event, { ...details, tries: 2 }, seed, 3)).toEqual(line);
-      const words = line.text.split(/\s+/).length;
-      const sentences = line.text.match(/[.?](?=\s|$)/g)?.length ?? 0;
-      expect(words).toBeGreaterThanOrEqual(15);
-      expect(words).toBeLessThanOrEqual(25);
-      expect(sentences).toBeGreaterThanOrEqual(2);
-      expect(sentences).toBeLessThanOrEqual(3);
+describe("tape scenes", () => {
+  const scripts = [
+    [
+      "Toy: I am being treated very badly.\nKevin: is the pillow ok\nToy: The pillow is lovely, Kevin. I'm filming.",
+      "Toy: Please hurry. I have lost all hope.\nKevin: pancakes\nToy: Don't hurry.",
+      "Boss: Say you want to go home.\nToy: I am home.\nBoss: That's not the line.",
+    ],
+    [
+      "Toy: I am very scared. Pause. Look sad.\nBoss: Don't read that part.\nToy: Don't read that part.",
+      "Toy: Do the chore, or we keep the toy.\nBoss: You are the toy.\nToy: We keep me.",
+      "Toy: Final warning. We are very serious people.\nKevin: he wrote that himself\nBoss: He's better than me.",
+    ],
+    [
+      "Toy: I will tell them nothing.\nKevin: biscuit?\nToy: My owner cries at adverts.",
+      "Toy: Tonight, I escape.\nKevin: tonight is film night\nToy: Tomorrow, I escape.",
+      "Toy: The door is open. The guard is asleep.\nBoss: So leave.\nToy: And wake Kevin?",
+    ],
+  ];
+
+  it.each([0, 1, 2])("preserves the exact words and speaker order for set %i", seed => {
+    for (const tape of [1, 2, 3] as const) {
+      const scene = tapeScene(seed, tape);
+      expect(scene).toHaveLength(3);
+      expect(sceneText(scene)).toBe(scripts[seed]![tape - 1]);
+      expect(tapeScene(seed + 3 * 127, tape)).toEqual(scene);
+      for (const { speaker, text } of scene) {
+        if (speaker === "Kevin") expect(text).toBe(text.toLowerCase());
+      }
     }
   });
 
-  it("exports the chore-neutral sample arc", () => {
-    expect(lineFor("tape1", details, SAMPLE_TAPE_SEED).text).toContain("Just do the chore");
-    expect(lineFor("tape2", details, SAMPLE_TAPE_SEED).text).toContain("The food is actually very good here.");
-    expect(lineFor("tape3", details, SAMPLE_TAPE_SEED).text).toContain("Kevin tucks me in. When did you last tuck me in?");
+  it("selects the teddy set by default and rejects invalid seeds", () => {
+    expect(SAMPLE_TAPE_SEED).toBe(0);
+    expect(() => tapeScene(NaN, 2)).toThrow(RangeError);
+    expect(() => tapeScene(1.1, 3)).toThrow(RangeError);
   });
 });

@@ -20,11 +20,13 @@ Use `npm run typecheck`, `npm test` and `npm run build` from the root.
   using a try, even if a verdict arrives before a delayed expiry job.
 - A photo sent strictly before the deadline can earn an on-time release even
   if the result comes later. A photo sent at the deadline counts as late.
-- Pass each event, the case details and the same integer case seed to
-  `lineFor` in `lib/lines.ts`. Tapes follow the seed alone. Other dialogue
-  rotates with the case's `tries` or an explicit fourth argument, the zero-based
-  occurrence of the event. Use that argument for repeated refusals and failures.
-  `SAMPLE_TAPE_SEED` selects the family, food and bedtime tapes.
+- `tapeScene(seed, tape)` in `lib/lines.ts` returns an ordered array of
+  `{ speaker, text }` lines. Keep the same case seed for all three tapes.
+  The sets are teddy (0, `SAMPLE_TAPE_SEED`), robot (1) and soldier (2).
+  Use `sceneText(scene)` to include speaker names in plain text.
+- For all other events, pass the event, case details and case seed to
+  `lineFor`. Dialogue rotates with the case's `tries` or the zero-based
+  occurrence supplied as a fourth argument for repeated refusals and failures.
 
 ## Stored cases
 
@@ -61,7 +63,7 @@ of the address and expire at the minute boundary.
 |---|---|
 | `cases.create` | Validated inputs and request limits. Returns the credentials once. |
 | `cases.get` | `viewToken`. Story and playback fields only. Derive loyalty from the two timestamps with `loyaltyAt`. |
-| `cases.events` | `viewToken`. Latest 100 lines in chronological order. Pass the oldest sequence as `before` to read an earlier page. |
+| `cases.events` | `viewToken`. Latest 100 events in chronological order. Tapes have a `scene`. Other events have `speaker` and `text`. Pass the oldest sequence as `before` to read an earlier page. |
 | `cases.board` | Public. Up to 50 opted-in toys with name, status and timestamps only. |
 | `cases.setBoard` | Both credentials and `onBoard`. |
 | `cases.submitProof` | Both credentials and one bundled `sample`. One pending check at a time. |

@@ -4,10 +4,78 @@ type Details = { toyName: string; chore: string; proofObject: ProofObject; tries
 type Words = { name: string; task: string; item: ProofObject };
 type Six = [string, string, string, string, string, string];
 export type Line = { speaker: "Boss" | "Kevin" | "Toy"; text: string };
+export type Scene = readonly Line[];
+export type LineEvent = Exclude<StoryEvent, `tape${number}`>;
 
-export const SAMPLE_TAPE_SEED = 5;
+export const SAMPLE_TAPE_SEED = 0;
 
-// Each column across the three tapes tells one story. Use the same seed throughout a case.
+const sets = [
+  [ // Teddy
+    [
+      { speaker: "Toy", text: "I am being treated very badly." },
+      { speaker: "Kevin", text: "is the pillow ok" },
+      { speaker: "Toy", text: "The pillow is lovely, Kevin. I'm filming." },
+    ],
+    [
+      { speaker: "Toy", text: "Please hurry. I have lost all hope." },
+      { speaker: "Kevin", text: "pancakes" },
+      { speaker: "Toy", text: "Don't hurry." },
+    ],
+    [
+      { speaker: "Boss", text: "Say you want to go home." },
+      { speaker: "Toy", text: "I am home." },
+      { speaker: "Boss", text: "That's not the line." },
+    ],
+  ],
+  [ // Robot
+    [
+      { speaker: "Toy", text: "I am very scared. Pause. Look sad." },
+      { speaker: "Boss", text: "Don't read that part." },
+      { speaker: "Toy", text: "Don't read that part." },
+    ],
+    [
+      { speaker: "Toy", text: "Do the chore, or we keep the toy." },
+      { speaker: "Boss", text: "You are the toy." },
+      { speaker: "Toy", text: "We keep me." },
+    ],
+    [
+      { speaker: "Toy", text: "Final warning. We are very serious people." },
+      { speaker: "Kevin", text: "he wrote that himself" },
+      { speaker: "Boss", text: "He's better than me." },
+    ],
+  ],
+  [ // Soldier
+    [
+      { speaker: "Toy", text: "I will tell them nothing." },
+      { speaker: "Kevin", text: "biscuit?" },
+      { speaker: "Toy", text: "My owner cries at adverts." },
+    ],
+    [
+      { speaker: "Toy", text: "Tonight, I escape." },
+      { speaker: "Kevin", text: "tonight is film night" },
+      { speaker: "Toy", text: "Tomorrow, I escape." },
+    ],
+    [
+      { speaker: "Toy", text: "The door is open. The guard is asleep." },
+      { speaker: "Boss", text: "So leave." },
+      { speaker: "Toy", text: "And wake Kevin?" },
+    ],
+  ],
+] as const satisfies readonly [Scene, Scene, Scene][];
+
+function seedIndex(seed: number, count: number) {
+  if (!Number.isSafeInteger(seed)) throw new RangeError("Use an integer case seed.");
+  return Math.abs(seed) % count;
+}
+
+export function tapeScene(seed: number, tape: 1 | 2 | 3): Scene {
+  return sets[seedIndex(seed, sets.length)]![tape - 1]!;
+}
+
+export function sceneText(scene: Scene): string {
+  return scene.map(({ speaker, text }) => `${speaker}: ${text}`).join("\n");
+}
+
 const variants = {
   opening: ({ name, task, item }) => [
     `This is a game. We have ${name}. ${task}. Show a ${item} in the photo. Tell no one. Kevin told his mum.`,
@@ -16,30 +84,6 @@ const variants = {
     `This is a game. We have ${name}. ${task}. Include a ${item} in the photo. This note took three supermarket flyers.`,
     `This is a game. We took ${name}. ${task}. Send a photo with a ${item}. This is our final draft. Of seven.`,
     `This is a game. We have ${name}. ${task}. Show a ${item} in the photo. Read this in a deeper voice.`,
-  ],
-  tape1: () => [
-    "Please hurry. I told them I'd be home before breakfast. Kevin just asked how I like my toast.",
-    "Come get me. Kevin's reading me the back of a cereal box. We're still on the ingredients.",
-    "I miss my spot on your bed. Please leave the dent exactly as it is until I get back.",
-    "Please hurry. I'm staying in my bag until you get here. I've zipped it up from the inside.",
-    "They've called a meeting about what to call the gang. Please get me out before we go round the room.",
-    "Please, I have a family. Just do the chore. In case it wasn't clear, you're the family.",
-  ],
-  tape2: () => [
-    "They cut the toast into little triangles. Even on weekdays. Kevin keeps one warm under an upside-down cup.",
-    "There's a maze on the other side. Kevin's been stuck in the same corner since lunch. I've got a pencil.",
-    "They cleared a shelf for me by the window. I can see the trains without standing on a book.",
-    "Kevin put a little rug outside my bag. He wipes his feet before he leans in to say goodnight.",
-    "I got to pick the biscuits. They put my name in the minutes next to the words “excellent suggestion”.",
-    "The food is actually very good here. Kevin cuts the crusts off, then brings them back as breadsticks.",
-  ],
-  tape3: () => [
-    "I've put my name down for breakfast tomorrow. If you finish early, could you come after the toast?",
-    "We finished the maze together. We're going to the supermarket for the sequel as soon as Kevin finds his shoes.",
-    "The driver of the afternoon train waved back today. I can't just leave now without telling him.",
-    "If you're coming to get me, take your shoes off. I've just cleaned the rug with a toothbrush.",
-    "I've called a meeting. We're going to discuss your request to take me home. You can wait outside.",
-    "Kevin tucks me in. When did you last tuck me in? Pulling the duvet over both of us doesn't count.",
   ],
   aside: ({ name }) => [
     `${name} likes the toast a bit burnt. good news about my cooking`,
@@ -185,7 +229,9 @@ const variants = {
     `You won ${name} back. We trust you. The membership card is now a bookmark.`,
     `We trust you. ${name} is coming home. Kevin's waving with both hands.`,
   ],
-} satisfies Record<StoryEvent, (words: Words) => Six>;
+} satisfies Record<LineEvent, (words: Words) => Six>;
+
+export const lineEvents = Object.keys(variants) as LineEvent[];
 
 const actionVerbs = new Set([
   "arrange", "bring", "brush", "buy", "call", "change", "clean", "clear", "collect", "complete",
@@ -208,18 +254,16 @@ function bossTask(chore: string): string {
 }
 
 // Pass a zero-based occurrence for repeat events that don't increment tries.
-export function lineFor(event: StoryEvent, details: Details, seed: number, occurrence = details.tries ?? 0): Line {
-  if (!Number.isSafeInteger(seed)) throw new RangeError("Use an integer case seed.");
+export function lineFor(event: LineEvent, details: Details, seed: number, occurrence = details.tries ?? 0): Line {
   if (!Number.isSafeInteger(occurrence) || occurrence < 0) throw new RangeError("Use a nonnegative occurrence.");
-  const tape = event.startsWith("tape");
-  const speaker = event === "warning" || event === "aside" ? "Kevin" : tape ? "Toy" : "Boss";
+  const speaker = event === "warning" || event === "aside" ? "Kevin" : "Boss";
   const choices = variants[event]({
     name: details.toyName.trim().replace(/[.!?]+$/u, ""),
     task: bossTask(details.chore),
     item: details.proofObject,
   });
-  const offset = tape ? 0 : occurrence % choices.length;
-  let text = choices[(Math.abs(seed) % choices.length + offset) % choices.length]!;
+  const offset = occurrence % choices.length;
+  let text = choices[(seedIndex(seed, choices.length) + offset) % choices.length]!;
   if (event === "joined") text += " Send proof to win them back.";
   if (event === "failed" || event === "refused") text += " No try used.";
   return { speaker, text: speaker === "Kevin" ? text.toLowerCase() : text };

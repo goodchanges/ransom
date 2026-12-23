@@ -1,7 +1,8 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { drawTape, filmStock } from "./drawTape";
 import type { Mouth, TapeNumber } from "./tapeScene";
-import { frameAt, timeScript } from "./tapeTiming";
+import { sceneText, type Scene } from "../../convex/lib/lines";
+import { frameAt, timeScene } from "./tapeTiming";
 import { useSpeech } from "./useSpeech";
 import { PaperProps } from "./PaperProps";
 import "./TapePlayer.css";
@@ -9,7 +10,7 @@ import "./TapePlayer.css";
 export type TapeProps = {
   photo: string;
   mouth: Mouth;
-  script: string;
+  scene: Scene;
   tapeNumber: TapeNumber;
   videoUrl?: string;
   /** Fraction of the photograph visible horizontally, before zoom. */
@@ -32,10 +33,10 @@ function useMotionPreference() {
 export function TapePlayer(props: TapeProps) {
   // A new recording always starts silent at frame zero. Moving its marker
   // in the lab, on the other hand, updates even a paused frame in place.
-  return <Recording key={JSON.stringify([props.photo, props.script, props.tapeNumber, props.videoUrl])} {...props} />;
+  return <Recording key={JSON.stringify([props.photo, props.scene, props.tapeNumber, props.videoUrl])} {...props} />;
 }
 
-function Recording({ photo, mouth, script, tapeNumber, videoUrl, frameWidth }: TapeProps) {
+function Recording({ photo, mouth, scene, tapeNumber, videoUrl, frameWidth }: TapeProps) {
   const screen = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const video = useRef<HTMLVideoElement>(null);
@@ -51,20 +52,16 @@ function Recording({ photo, mouth, script, tapeNumber, videoUrl, frameWidth }: T
   const [date] = useState(() => new Date().toLocaleDateString("en-GB",
     { day: "2-digit", month: "short", year: "numeric" }).toUpperCase());
   const steady = useMotionPreference();
-  const timeline = useMemo(() => timeScript(script), [script]);
-  // A slower voice can finish its last word, up to the tape's ten-second cap.
-  const [speaking, setSpeaking] = useState(false);
-  const limit = speaking ? 10_000 : timeline.duration;
-  const duration = Math.max(timeline.duration, ms);
-  const ended = ms >= limit;
+  // Recording is keyed by scene content. Re-rendering the parent with a new
+  // array containing the same lines must not restart an active utterance.
+  const [timeline] = useState(() => timeScene(scene));
+  const { duration } = timeline;
+  const { speaker, words, active, open, bump, cameraTime, ended } = frameAt(timeline, ms);
   const useVideo = Boolean(videoUrl && !steady && !videoFailed);
-  // The video clock is real time, while caption cues use script time.
   const displayLength = useVideo && videoLength ? videoLength : duration;
   const displayTime = ms * (displayLength / duration);
   const playing = visible && !paused && !ended && (useVideo || !!stock);
-  const { canSpeak, waiting, mark } = useSpeech(timeline, position, playing && !useVideo && sound, setSpeaking);
-  const wordTime = mark && playing ? Math.min(mark.end, mark.start + ms - mark.at) : ms;
-  const { words, active, open } = frameAt(timeline, wordTime);
+  const { canSpeak, advance } = useSpeech(timeline, position, playing && !useVideo && sound);
 
   useEffect(() => {
     const image = new Image();
@@ -101,19 +98,18 @@ function Recording({ photo, mouth, script, tapeNumber, videoUrl, frameWidth }: T
     function tick(now: number) {
       if (movie) {
         if (Number.isFinite(movie.duration) && movie.duration > 0) {
-          const time = limit * movie.currentTime / movie.duration;
+          const time = duration * movie.currentTime / movie.duration;
           if (time !== position.current) last = now;
           position.current = time;
         }
         if (now - last > 4000) setVideoFailed(true);
       } else {
-        if (!waiting.current) {
-          position.current = Math.min(limit, position.current + Math.max(0, now - last));
-        }
+        const dt = Math.max(0, now - last);
+        position.current = Math.min(duration, advance.current?.(dt) ?? position.current + dt);
         last = now;
       }
       setMs(position.current);
-      if (position.current < limit) frame = requestAnimationFrame(tick);
+      if (position.current < duration) frame = requestAnimationFrame(tick);
     }
     frame = requestAnimationFrame(tick);
     return () => {
@@ -121,14 +117,15 @@ function Recording({ photo, mouth, script, tapeNumber, videoUrl, frameWidth }: T
       cancelAnimationFrame(frame);
       movie?.pause();
     };
-  }, [playing, limit, useVideo, waiting]);
+  }, [playing, duration, useVideo, advance]);
 
-  const cameraTime = steady ? 0 : ms;
+  const camera = steady ? 0 : cameraTime;
+  const jolt = steady ? 0 : bump;
   const jaw = steady ? 0 : open;
   useLayoutEffect(() => {
     if (!visible || !canvas.current || !stock || useVideo) return;
-    drawTape(canvas.current, stock, mouth, frameWidth, tapeNumber, cameraTime, jaw);
-  }, [visible, stock, useVideo, mouth, frameWidth, tapeNumber, cameraTime, jaw]);
+    drawTape(canvas.current, stock, mouth, frameWidth, tapeNumber, camera, jaw, jolt);
+  }, [visible, stock, useVideo, mouth, frameWidth, tapeNumber, camera, jaw, jolt]);
 
   function seek(next: number) {
     position.current = next;
@@ -174,12 +171,13 @@ function Recording({ photo, mouth, script, tapeNumber, videoUrl, frameWidth }: T
           <span className="tape-date">{date}</span>
           <span className="timecode">00:00:{pad(Math.floor(displayTime / 1000))}:{pad(Math.floor(displayTime % 1000 * 0.025))}</span>
         </div>
-        <div className="captions" aria-hidden="true">
+        <div className="captions" data-speaker={speaker} aria-hidden="true">
+          {speaker && speaker !== "Toy" && <b>{speaker.toUpperCase()}</b>}
           {words.map((word, i) => (
             <span key={i} className={i === active ? "spoken" : ""}>{i > 0 && " "}{word.text}</span>
           ))}
         </div>
-        <span className="transcript">{script}</span>
+        <span className="transcript">{sceneText(scene)}</span>
       </div>
       <div className="transport">
         <button type="button" onClick={togglePlay} aria-label={ended ? "Play again" : paused ? "Play" : "Pause"}>

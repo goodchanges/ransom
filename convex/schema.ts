@@ -1,11 +1,16 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
+import { lineEvents } from "./lib/lines";
 import { proofObjects } from "./lib/story";
 
 export const mouth = v.object({ x: v.number(), y: v.number(), width: v.number() });
 export const tapeNumber = v.union(v.literal(1), v.literal(2), v.literal(3));
 const job = v.id("_scheduled_functions");
 const caseId = v.id("cases");
+const event = { caseId, sequence: v.number(), at: v.number() };
+const line = {
+  speaker: v.union(v.literal("Boss"), v.literal("Kevin"), v.literal("Toy")), text: v.string(),
+};
 const fields = {
   toyName: v.string(), toyPhoto: v.string(), chore: v.string(),
   startAt: v.number(), deadlineAt: v.number(),
@@ -34,10 +39,13 @@ export default defineSchema({
     jobs: v.array(job), checkJobs: v.array(job),
   }).index("by_view", ["viewToken"]).index("by_share", ["shareToken"]).index("by_board", ["onBoard"]),
 
-  events: defineTable({
-    caseId, sequence: v.number(), at: v.number(), kind: v.string(),
-    speaker: v.union(v.literal("Boss"), v.literal("Kevin"), v.literal("Toy")), text: v.string(),
-  }).index("by_case", ["caseId", "sequence"]),
+  events: defineTable(v.union(
+    v.object({ ...event, kind: v.union(...lineEvents.map(kind => v.literal(kind))), ...line }),
+    v.object({
+      ...event, kind: v.union(v.literal("tape1"), v.literal("tape2"), v.literal("tape3")),
+      scene: v.array(v.object(line)),
+    }),
+  )).index("by_case", ["caseId", "sequence"]),
 
   tapes: defineTable({ caseId, number: tapeNumber, eventId: v.id("events") })
     .index("by_case", ["caseId", "number"]),

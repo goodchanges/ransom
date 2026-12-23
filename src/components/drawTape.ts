@@ -128,10 +128,10 @@ function tapeCorners(ctx: CanvasRenderingContext2D, width: number, tape: TapeNum
 
 export function drawTape(
   canvas: HTMLCanvasElement, photo: HTMLCanvasElement, mouth: Mouth,
-  frameWidth: number | undefined, tape: TapeNumber, ms: number, open: number,
+  frameWidth: number | undefined, tape: TapeNumber, ms: number, open: number, bump: number,
 ) {
   const { x, y, width, height, drop, focus, print } =
-    cameraFrame(photo, mouth, frameWidth, tape, ms);
+    cameraFrame(photo, mouth, frameWidth, tape, ms, bump);
   const ctx = canvas.getContext("2d")!;
   ctx.save();
   if (print) mountPrint(ctx, print, tape);

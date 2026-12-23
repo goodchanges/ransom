@@ -5,7 +5,8 @@ import { api, internal } from "../convex/_generated/api";
 import schema from "../convex/schema";
 import { kevinTimes, proofExpiresAt, tapeTimes } from "../convex/lib/story";
 import { day } from "../convex/usage";
-import { sampleScript, samples } from "../src/samples";
+import { tapeScene } from "../convex/lib/lines";
+import { sampleScene, samples } from "../src/samples";
 
 const modules = import.meta.glob("../convex/**/*.ts");
 const cases = api.cases;
@@ -24,7 +25,7 @@ function setup() {
 }
 afterEach(() => { vi.useRealTimers(); });
 
-async function start(toy: typeof sample.toy | typeof uploaded = sample.toy, demo = true) {
+async function start(toy: { sample: typeof samples[number]["id"] } | typeof uploaded = sample.toy, demo = true) {
   const t = setup();
   const owner = await t.mutation(cases.create, { ...sample, toy, demo, durationMs: demo ? 90_000 : 900_000 });
   const view = { viewToken: owner.viewToken };
@@ -53,7 +54,7 @@ it("runs a sample to an on-time release, with no further story jobs after it", a
   });
   await advance(1);
   expect(await kinds()).toEqual(["opening", "tape1"]);
-  expect((await history())[1]?.text).toBe(sampleScript(samples[1], 1));
+  expect((await history())[1]).toMatchObject({ scene: sampleScene(samples[1], 1) });
   await submit("proof-clean");
   await advance(1);
   expect(await read()).toMatchObject({ status: "freed", release: "onTime", proofExpiresAt: null });
@@ -61,6 +62,29 @@ it("runs a sample to an on-time release, with no further story jobs after it", a
   expect(await kinds()).toEqual(["opening", "tape1", "accepted"]);
   await expect(submit("proof-messy")).rejects.toThrow();
   expect(await t.run(ctx => ctx.db.query("tapes").unique())).toMatchObject({ number: 1 });
+});
+
+it.each([
+  { id: "toy-1", seed: 1 }, { id: "toy-2", seed: 0 }, { id: "toy-3", seed: 2 },
+] as const)("gives $id its own three scenes", async ({ id, seed }) => {
+  const { read, history, advance } = await start({ sample: id });
+  await advance(90_000);
+  expect((await read())?.lineSeed).toBe(seed);
+  const events = await history();
+  expect(events[0]).toMatchObject({ kind: "opening", speaker: "Boss", text: expect.any(String) });
+  for (const number of [1, 2, 3] as const) {
+    const event = events.find(e => e.kind === `tape${number}`);
+    expect(event).toMatchObject({ scene: tapeScene(seed, number) });
+    expect(event).not.toHaveProperty("text");
+    expect(event).not.toHaveProperty("speaker");
+  }
+});
+
+it("keeps one set across all three tapes for an uploaded toy", async () => {
+  const { row, history, advance } = await start(uploaded);
+  await advance(90_000);
+  const scenes = (await history()).flatMap(event => "scene" in event ? [event.scene] : []);
+  expect(scenes).toEqual(([1, 2, 3] as const).map(number => tapeScene(row.lineSeed % 3, number)));
 });
 
 it("delivers each job once at its due time, joins and can be won back", async () => {
@@ -242,6 +266,7 @@ it("paginates a long event history and drains it after access is revoked", async
   await advance(1);
   await t.run(async ctx => {
     const initial = (await ctx.db.query("events").first())!;
+    if (!("text" in initial)) throw new Error("Expected the opening note first.");
     for (let sequence = 3; sequence <= 105; sequence++) {
       await ctx.db.insert("events", {
         caseId, sequence, at: initial.at, kind: initial.kind, speaker: initial.speaker, text: initial.text,
