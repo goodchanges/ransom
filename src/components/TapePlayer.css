@@ -21,6 +21,14 @@
   height: 100%;
   object-fit: cover;
 }
+.paper-props {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  filter: drop-shadow(.18cqw .3cqw .22cqw #24110950);
+}
 .screen::after {
   content: "";
   position: absolute;
@@ -119,7 +127,9 @@
   gap: .35em;
   white-space: nowrap;
   cursor: pointer;
-  min-height: 38px;
+  min-width: 44px;
+  min-height: 44px;
+  justify-content: center;
   padding: 0 3px;
   border: none;
   color: white;

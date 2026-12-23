@@ -1,14 +1,16 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { drawTape, filmStock, type Mouth } from "./drawTape";
+import { drawTape, filmStock } from "./drawTape";
+import type { Mouth, TapeNumber } from "./tapeScene";
 import { frameAt, timeScript } from "./tapeTiming";
 import { useSpeech } from "./useSpeech";
+import { PaperProps } from "./PaperProps";
 import "./TapePlayer.css";
 
 export type TapeProps = {
   photo: string;
   mouth: Mouth;
   script: string;
-  tapeNumber: 1 | 2 | 3;
+  tapeNumber: TapeNumber;
   videoUrl?: string;
   /** Fraction of the photograph visible horizontally, before zoom. */
   frameWidth?: number;
@@ -39,7 +41,7 @@ function Recording({ photo, mouth, script, tapeNumber, videoUrl, frameWidth }: T
   const video = useRef<HTMLVideoElement>(null);
   const position = useRef(0);
   const [ms, setMs] = useState(0);
-  const [stock, setStock] = useState<HTMLCanvasElement>();
+  const [stock, setStock] = useState<ReturnType<typeof filmStock>>();
   const [photoFailed, setPhotoFailed] = useState(false);
   const [videoFailed, setVideoFailed] = useState(false);
   const [videoLength, setVideoLength] = useState(0);
@@ -66,19 +68,19 @@ function Recording({ photo, mouth, script, tapeNumber, videoUrl, frameWidth }: T
 
   useEffect(() => {
     const image = new Image();
-    image.onload = () => setStock(filmStock(image));
+    image.onload = () => setStock(filmStock(image, tapeNumber));
     image.onerror = () => setPhotoFailed(true);
     image.src = photo;
     return () => { image.onload = image.onerror = null; };
-  }, [photo]);
+  }, [photo, tapeNumber]);
 
   useEffect(() => {
     let inView = false;
     const update = () => setVisible(inView && !document.hidden);
     const observer = new IntersectionObserver(entries => {
-      inView = entries.at(-1)!.isIntersecting;
+      inView = entries.at(-1)!.intersectionRatio >= 0.5;
       update();
-    });
+    }, { threshold: 0.5 });
     observer.observe(screen.current!);
     document.addEventListener("visibilitychange", update);
     return () => {
@@ -125,9 +127,8 @@ function Recording({ photo, mouth, script, tapeNumber, videoUrl, frameWidth }: T
   const jaw = steady ? 0 : open;
   useLayoutEffect(() => {
     if (!visible || !canvas.current || !stock || useVideo) return;
-    const width = frameWidth ?? Math.min(1, Math.max(0.18, mouth.width * 8));
-    drawTape(canvas.current, stock, mouth, width, cameraTime, jaw);
-  }, [visible, stock, useVideo, mouth, frameWidth, cameraTime, jaw]);
+    drawTape(canvas.current, stock, mouth, frameWidth, tapeNumber, cameraTime, jaw);
+  }, [visible, stock, useVideo, mouth, frameWidth, tapeNumber, cameraTime, jaw]);
 
   function seek(next: number) {
     position.current = next;
@@ -166,6 +167,7 @@ function Recording({ photo, mouth, script, tapeNumber, videoUrl, frameWidth }: T
         ) : (
           <canvas ref={canvas} width="1152" height="648" role="img" aria-label="Toy speaking to the camera" />
         )}
+        {!useVideo && stock && <PaperProps tape={tapeNumber} />}
         <div className="viewfinder" aria-hidden="true">
           <span className="rec">REC</span>
           <span className="battery" />

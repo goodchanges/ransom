@@ -7,7 +7,7 @@ export const samples = [
   },
   {
     name: "Mr. Buttons", photo: "/samples/toy-2.jpg", seed: SAMPLE_TAPE_SEED,
-    mouth: { x: 0.5, y: 0.385, width: 0.054 }, frameWidth: 0.60,
+    mouth: { x: 0.5, y: 0.385, width: 0.068 }, frameWidth: 0.60,
   },
   {
     name: "Soldier", photo: "/samples/toy-3.jpg", seed: 1,

@@ -3,20 +3,25 @@ import type { Timeline } from "./tapeTiming";
 
 type WordMark = { at: number; start: number; end: number };
 
+export function englishVoice<T extends Pick<SpeechSynthesisVoice, "lang" | "default">>(voices: readonly T[]) {
+  const english = voices.filter(v => /^en(?:[-_]|$)/i.test(v.lang));
+  return english.find(v => v.default) ?? english[0];
+}
+
 export function useSpeech(
   timeline: Timeline, position: { current: number }, enabled: boolean,
   setSpeaking: (speaking: boolean) => void,
 ) {
   const waiting = useRef(false);
   const [mark, setMark] = useState<WordMark>();
-  const [available, setAvailable] = useState(false);
+  const [speaker, setSpeaker] = useState<SpeechSynthesisVoice>();
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     try {
       if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
       const synth = window.speechSynthesis;
       const voices = () => {
-        try { setAvailable(synth.getVoices().length > 0); }
+        try { setSpeaker(englishVoice(synth.getVoices())); }
         catch { setFailed(true); }
       };
       voices();
@@ -29,13 +34,14 @@ export function useSpeech(
 
   useEffect(() => {
     setMark(undefined);
-    if (!available || failed || !enabled) return;
+    if (!speaker || failed || !enabled) return;
     const words = timeline.cues.flatMap(c => c.words).filter(w => w.end > position.current);
     if (!words.length) return;
     let timeout: number | undefined;
     try {
       const voice = new SpeechSynthesisUtterance(words.map(w => w.text).join(" "));
-      voice.lang = "en-US";
+      voice.voice = speaker;
+      voice.lang = speaker.lang;
       voice.pitch = 1.55;
       voice.rate = 1.23;
       waiting.current = true;
@@ -77,6 +83,6 @@ export function useSpeech(
       waiting.current = false;
       setFailed(true);
     }
-  }, [available, failed, enabled, position, timeline, setSpeaking]);
-  return { canSpeak: available && !failed, waiting, mark };
+  }, [speaker, failed, enabled, position, timeline, setSpeaking]);
+  return { canSpeak: !!speaker && !failed, waiting, mark };
 }

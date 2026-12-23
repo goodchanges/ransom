@@ -1,10 +1,8 @@
-export type Mouth = { x: number; y: number; width: number };
-
-const clamp = (n: number, max: number) => Math.max(0, Math.min(n, max));
+import { cameraFrame, type Mouth, type TapeNumber } from "./tapeScene";
 
 // Offset a little of the red channel. Composite once at load time so we
 // never have to read pixels from a cross-origin photo or filter every frame.
-export function filmStock(image: HTMLImageElement) {
+export function filmStock(image: HTMLImageElement, tape: TapeNumber) {
   const photo = document.createElement("canvas");
   photo.width = image.naturalWidth;
   photo.height = image.naturalHeight;
@@ -24,14 +22,28 @@ export function filmStock(image: HTMLImageElement) {
   ctx.globalCompositeOperation = "source-over";
   ctx.globalAlpha = 0.68;
   ctx.drawImage(image, 0, 0);
-  return photo;
+  if (tape !== 2) {
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = "multiply";
+    ctx.fillStyle = tape === 1 ? "#a0c6e5" : "#ffe9be";
+    ctx.fillRect(0, 0, photo.width, photo.height);
+    ctx.globalCompositeOperation = "screen";
+    ctx.fillStyle = tape === 1 ? "#031229" : "#421800";
+    ctx.fillRect(0, 0, photo.width, photo.height);
+  }
+
+  // Out-of-focus backing for the margins of an uncalibrated upload.
+  const backing = document.createElement("canvas");
+  backing.width = 12;
+  backing.height = 7;
+  backing.getContext("2d")!.drawImage(photo, 0, 0, 12, 7);
+  return { photo, backing };
 }
 
 // Work in units of one mouth width, centred on the cut. The lower jaw
 // really is the strip of photo that used to be directly below the lip.
-function flap(ctx: CanvasRenderingContext2D, photo: HTMLCanvasElement, mouth: Mouth, open: number) {
+function flap(ctx: CanvasRenderingContext2D, photo: HTMLCanvasElement, mouth: Mouth, drop: number) {
   const width = mouth.width * photo.width;
-  const drop = open * 0.33;
   ctx.save();
   ctx.translate(photo.width * mouth.x, photo.height * mouth.y);
   ctx.scale(width, width);
@@ -51,15 +63,15 @@ function flap(ctx: CanvasRenderingContext2D, photo: HTMLCanvasElement, mouth: Mo
   ctx.fill();
 
   ctx.translate(0, drop);
-  ctx.rotate(-0.038 * open);
+  ctx.rotate(-0.085 * drop);
   ctx.beginPath();
   ctx.moveTo(-0.5, 0);
   ctx.lineTo(0.11, -0.01);
   ctx.lineTo(0.5, 0.01);
-  ctx.lineTo(0.475, 0.31);
-  ctx.lineTo(0.36, 0.41);
-  ctx.lineTo(-0.34, 0.395);
-  ctx.lineTo(-0.47, 0.325);
+  ctx.lineTo(0.475, 0.27);
+  ctx.lineTo(0.36, 0.35);
+  ctx.lineTo(-0.34, 0.34);
+  ctx.lineTo(-0.47, 0.28);
   ctx.closePath();
   ctx.strokeStyle = "rgba(20, 6, 0, 0.48)";
   ctx.lineWidth = 0.028;
@@ -74,29 +86,24 @@ function flap(ctx: CanvasRenderingContext2D, photo: HTMLCanvasElement, mouth: Mo
 }
 
 export function drawTape(
-  canvas: HTMLCanvasElement, photo: HTMLCanvasElement, mouth: Mouth,
-  frameWidth: number, ms: number, open: number,
+  canvas: HTMLCanvasElement, stock: ReturnType<typeof filmStock>, mouth: Mouth,
+  frameWidth: number | undefined, tape: TapeNumber, ms: number, open: number,
 ) {
+  const { photo, backing } = stock;
+  const { x, y, width, height, drop, focus, insetLeft, insetTop } =
+    cameraFrame(photo, mouth, frameWidth, tape, ms);
   const ctx = canvas.getContext("2d")!;
-  const s = ms / 1000;
-  const ramp = (start: number, length: number) => clamp((s - start) / length, 1);
-  // Kevin goes too far with the zoom rocker, then backs off.
-  const zoom = 1 + 0.16 * ramp(2.13, 0.38) - 0.08 * ramp(2.72, 0.19);
-  const width = Math.min(photo.width * frameWidth, photo.height * 16 / 9) / zoom;
-  const height = width * 9 / 16;
-  const dx = Math.sin(2.9 * s) * 0.009 + Math.sin(8 * s) * 0.0022;
-  const dy = Math.sin(4.5 * s) * 0.011 + Math.sin(12.8 * s) * 0.003;
-  const left = clamp(mouth.x * photo.width - width * (0.50 + dx), photo.width - width);
-  // Keep the entire flap above the captions, including at peak zoom.
-  const anchor = Math.max(0.42, Math.min(0.55, 0.65 - 1.16 * mouth.width * photo.width / width));
-  const top = clamp(mouth.y * photo.height - height * (anchor + dy), photo.height - height);
   ctx.save();
+  if (insetLeft || x < 0 || y < 0 || x + width > photo.width || y + height > photo.height) {
+    ctx.drawImage(backing, 0, 0, canvas.width, canvas.height);
+    ctx.beginPath();
+    ctx.rect(canvas.width * insetLeft, canvas.height * insetTop, canvas.width, canvas.height);
+    ctx.clip();
+  }
   ctx.scale(canvas.width / width, canvas.height / height);
-  ctx.translate(-left, -top);
+  ctx.translate(-x, -y);
   ctx.drawImage(photo, 0, 0);
-  if (open > 0.025) flap(ctx, photo, mouth, open);
+  if (open > 0.025) flap(ctx, photo, mouth, open * drop);
   ctx.restore();
-
-  const focus = ramp(3.93, 0.16) - ramp(4.1, 0.25);
   canvas.style.filter = focus > 0 ? `blur(${focus * 0.52}cqw)` : "";
 }
