@@ -203,7 +203,7 @@ function bossTask(chore: string): string {
     .replace(/\bmy\b/giu, "your");
   if (!task) return "Do the chore";
   const first = task.split(" ", 1)[0]!.toLowerCase();
-  if (!actionVerbs.has(first)) return `The job is ${task}`;
+  if (!actionVerbs.has(first)) return `The job: ${task}`;
   return task.charAt(0).toUpperCase() + task.slice(1);
 }
 
