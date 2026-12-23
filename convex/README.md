@@ -26,9 +26,63 @@ Use `npm run typecheck`, `npm test` and `npm run build` from the root.
   occurrence of the event. Use that argument for repeated refusals and failures.
   `SAMPLE_TAPE_SEED` selects the family, food and bedtime tapes.
 
-The case rules still run in memory. The separate [Telegram experiment](../docs/photon-findings.md)
-uses scheduled replies and temporary file storage without starting a case.
-Its bot username is configured once in `photon.ts`.
+## Stored cases
+
+`cases.create` is an anonymous Convex mutation. Use a unique pair of returned
+credentials for each case. Only the creator gets the owner credential, and
+only its hash is stored. Never include it in a read-only link or a log.
+
+```ts
+const { viewToken, ownerToken } = await client.mutation(api.cases.create, {
+  toy: { sample: "toy-2" },
+  toyName: "Mr. Buttons",
+  chore: "Clean my desk",
+  demo: true,
+});
+```
+
+Sample IDs are `toy-1`, `toy-2` and `toy-3`. Alternatively pass
+`toy: { jpeg, mouth: { x, y, width } }` with JPEG bytes as an ArrayBuffer.
+The server checks JPEG structure, size (1 MiB maximum), dimensions (up to
+1280 on each side) and fractional lip endpoints before storing a new file
+in the creation transaction. It accepts no existing file IDs or arbitrary
+URLs. Only samples have a preset frame width. Image content screening is
+still pending step 6. Use toy fixtures for development.
+
+Set `demo: true` for 90 seconds. For a real case use `demo: false` and
+`durationMs` from 900000 to 604800000 inclusive. Names are limited to 48
+characters and chores to 160. The board is off by default. Pass
+`onBoard: true` to opt in. Creation, uploads and proof submissions allow
+10, 4 and 12 requests respectively per UTC minute per caller address.
+Missing addresses share one allowance. Temporary counters use a digest
+of the address and expire at the minute boundary.
+
+| Public function | Access and result |
+|---|---|
+| `cases.create` | Validated inputs and request limits. Returns the credentials once. |
+| `cases.get` | `viewToken`. Story and playback fields only. Derive loyalty from the two timestamps with `loyaltyAt`. |
+| `cases.events` | `viewToken`. Latest 100 lines in chronological order. Pass the oldest sequence as `before` to read an earlier page. |
+| `cases.board` | Public. Up to 50 opted-in toys with name, status and timestamps only. |
+| `cases.setBoard` | Both credentials and `onBoard`. |
+| `cases.submitProof` | Both credentials and one bundled `sample`. One pending check at a time. |
+| `cases.honour` | Both credentials. The story engine decides eligibility. |
+| `cases.sharePapers` | Both credentials on a freed case. Issues a separate share credential on first use. |
+| `cases.papers` | `shareToken` only. Returns the toy name and release outcome. |
+| `cases.end` | Both credentials. Revokes access, cancels jobs and removes associated records and files. Long histories are deleted in batches. |
+
+The three sample proof IDs are `proof-messy`, `proof-no-spoon` and
+`proof-clean`. Their results in `src/samples.ts` are placeholders for a
+sample toy and a clean-desk chore. No model ran. Only internal functions
+can start a stored proof check or supply a verdict. Refused proof files
+are removed immediately. Other proofs and demo cases expire after 24 hours.
+
+Before a limited call, an internal caller reserves one slot with
+`internal.usage.reserveDaily` using a stable `service` name and `limit`.
+Proceed only on `true`. The check and increment are atomic and reset at
+midnight UTC.
+
+The separate [Telegram experiment](../docs/photon-findings.md) still
+runs independently. No case job sends a Telegram message.
 
 ## Sample images
 

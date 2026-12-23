@@ -9,10 +9,14 @@
  */
 
 import type * as agent from "../agent.js";
+import type * as cases from "../cases.js";
 import type * as http from "../http.js";
 import type * as lib_lines from "../lib/lines.js";
+import type * as lib_photo from "../lib/photo.js";
 import type * as lib_story from "../lib/story.js";
 import type * as photon from "../photon.js";
+import type * as schedule from "../schedule.js";
+import type * as usage from "../usage.js";
 
 import type {
   ApiFromModules,
@@ -22,10 +26,14 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   agent: typeof agent;
+  cases: typeof cases;
   http: typeof http;
   "lib/lines": typeof lib_lines;
+  "lib/photo": typeof lib_photo;
   "lib/story": typeof lib_story;
   photon: typeof photon;
+  schedule: typeof schedule;
+  usage: typeof usage;
 }>;
 
 /**

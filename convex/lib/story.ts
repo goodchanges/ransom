@@ -181,3 +181,11 @@ export function applyAction(previous: StoryCase, action: StoryAction, now: numbe
   }
   return { state, events };
 }
+
+// Demo timing is fixed. Real deadlines are relative to server time.
+export function durationForCase(demo: boolean, durationMs?: number): number {
+  if (demo && (durationMs === undefined || durationMs === 90_000)) return 90_000;
+  if (!demo && durationMs !== undefined && Number.isSafeInteger(durationMs)
+      && durationMs >= 15 * 60_000 && durationMs <= 7 * 86_400_000) return durationMs;
+  throw new RangeError("Use 90 seconds for a demo or 15 minutes to 7 days for a real case.");
+}

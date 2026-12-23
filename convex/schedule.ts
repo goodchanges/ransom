@@ -1,0 +1,137 @@
+import { v } from "convex/values";
+import { internal } from "./_generated/api";
+import type { Doc, Id } from "./_generated/dataModel";
+import { internalMutation, type MutationCtx } from "./_generated/server";
+import { lineFor } from "./lib/lines";
+import { applyAction, kevinTimes, proofExpiresAt, tapeTimes, type StoryCase } from "./lib/story";
+import { tapeNumber } from "./schema";
+import { day } from "./usage";
+
+type Case = Doc<"cases">;
+type Job = Id<"_scheduled_functions">;
+const caseId = v.id("cases");
+const clockAction = v.union(
+  v.object({ type: v.literal("tape"), tape: tapeNumber }),
+  v.object({ type: v.literal("aside") }), v.object({ type: v.literal("warning") }),
+  v.object({ type: v.literal("deadline") }),
+  v.object({ type: v.literal("expireProof"), id: v.string() }),
+);
+
+async function cancelPending(ctx: MutationCtx, jobs: Job[]) {
+  for (const id of jobs) {
+    const job = await ctx.db.system.get("_scheduled_functions", id);
+    if (job?.state.kind === "pending") await ctx.scheduler.cancel(id);
+  }
+}
+
+// Persist one engine step and its ordered lines in the same transaction.
+// Sequence also breaks ties when multiple lines land in the same millisecond.
+export async function saveStep(ctx: MutationCtx, row: Case, step: ReturnType<typeof applyAction>) {
+  if (step.state === row.story && !step.events.length) return;
+  let { eventCount, checkJobs } = row;
+  const occurrences = { ...row.occurrences };
+  for (const kind of step.events) {
+    const occurrence = occurrences[kind] ?? 0;
+    const line = lineFor(kind, step.state, row.lineSeed, occurrence);
+    occurrences[kind] = occurrence + 1;
+    const eventId = await ctx.db.insert("events", {
+      caseId: row._id, sequence: ++eventCount, at: Date.now(), kind, ...line,
+    });
+    if (kind === "tape1" || kind === "tape2" || kind === "tape3") {
+      const number = kind === "tape1" ? 1 : kind === "tape2" ? 2 : 3;
+      await ctx.db.insert("tapes", { caseId: row._id, number, eventId });
+    }
+  }
+  if (row.story.pendingProof?.id !== step.state.pendingProof?.id) {
+    await cancelPending(ctx, checkJobs);
+    checkJobs = [];
+  }
+  await ctx.db.patch(row._id, { story: step.state, eventCount, occurrences, checkJobs });
+}
+
+export const tick = internalMutation({
+  args: { caseId, action: clockAction },
+  handler: async (ctx, args): Promise<void> => {
+    const row = await ctx.db.get(args.caseId);
+    if (!row) return;
+    const step = applyAction(row.story, args.action, Date.now());
+    await saveStep(ctx, row, step);
+  },
+});
+
+export async function scheduleCase(ctx: MutationCtx, caseId: Id<"cases">, state: StoryCase, demo: boolean) {
+  const tapes = tapeTimes(state);
+  const kevin = kevinTimes(state);
+  const jobs: Job[] = [];
+  for (const tape of [1, 2, 3] as const) {
+    jobs.push(await ctx.scheduler.runAt(tapes[tape - 1]!, internal.schedule.tick,
+      { caseId, action: { type: "tape", tape } }));
+  }
+  for (const type of ["aside", "warning"] as const) {
+    jobs.push(await ctx.scheduler.runAt(kevin[type], internal.schedule.tick, { caseId, action: { type } }));
+  }
+  jobs.push(await ctx.scheduler.runAt(state.deadlineAt, internal.schedule.tick,
+    { caseId, action: { type: "deadline" } }));
+  if (demo) jobs.push(await ctx.scheduler.runAt(state.startAt + day, internal.schedule.deleteDemo, { caseId }));
+  await ctx.db.patch(caseId, { jobs });
+}
+
+export function scheduleExpiry(ctx: MutationCtx, caseId: Id<"cases">, id: string, submittedAt: number) {
+  return ctx.scheduler.runAt(proofExpiresAt(submittedAt), internal.schedule.tick,
+    { caseId, action: { type: "expireProof", id } });
+}
+
+async function removePhoto(ctx: MutationCtx, photo: Doc<"proofPhotos">) {
+  await cancelPending(ctx, [photo.job]);
+  await ctx.storage.delete(photo.file);
+  await ctx.db.delete(photo._id);
+}
+
+export async function removeProof(ctx: MutationCtx, id: Id<"cases">, checkId: string, refused = false) {
+  const photo = await ctx.db.query("proofPhotos").withIndex("by_case",
+    q => q.eq("caseId", id).eq("checkId", checkId)).unique();
+  if (photo && (refused || Date.now() >= photo.deleteAt)) await removePhoto(ctx, photo);
+}
+
+export const deleteProof = internalMutation({
+  args: { caseId, checkId: v.string() },
+  handler: async (ctx, args): Promise<void> => {
+    await removeProof(ctx, args.caseId, args.checkId);
+  },
+});
+
+// Revoking the case first makes all reads and in-flight jobs harmless. Long
+// histories are drained in bounded transactions without a scan of other cases.
+async function clearChildren(ctx: MutationCtx, id: Id<"cases">) {
+  const photos = await ctx.db.query("proofPhotos").withIndex("by_case", q => q.eq("caseId", id)).take(8);
+  for (const photo of photos) await removePhoto(ctx, photo);
+  let more = photos.length === 8;
+  for (const table of ["events", "tapes", "channels"] as const) {
+    const rows = await ctx.db.query(table).withIndex("by_case", q => q.eq("caseId", id)).take(100);
+    for (const row of rows) await ctx.db.delete(row._id);
+    if (rows.length === 100) more = true;
+  }
+  if (more) await ctx.scheduler.runAfter(0, internal.schedule.drain, { caseId: id });
+}
+
+export const drain = internalMutation({
+  args: { caseId },
+  handler: async (ctx, { caseId }): Promise<void> => {
+    if (!await ctx.db.get(caseId)) await clearChildren(ctx, caseId);
+  },
+});
+
+export async function removeCase(ctx: MutationCtx, row: Case) {
+  await cancelPending(ctx, [...row.jobs, ...row.checkJobs]);
+  if (row.toyFile) await ctx.storage.delete(row.toyFile);
+  await ctx.db.delete(row._id);
+  await clearChildren(ctx, row._id);
+}
+
+export const deleteDemo = internalMutation({
+  args: { caseId },
+  handler: async (ctx, { caseId }): Promise<void> => {
+    const row = await ctx.db.get(caseId);
+    if (row?.demo && Date.now() >= row.story.startAt + day) await removeCase(ctx, row);
+  },
+});
