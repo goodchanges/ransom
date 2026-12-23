@@ -10,6 +10,7 @@
   "type": "module",
   "private": true,
   "dependencies": {
+    "@photon-ai/convex": "^0.3.1",
     "convex": "^1.52.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
@@ -19,6 +20,7 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
+    "convex-test": "^0.0.76",
     "typescript": "^7.1.2",
     "vite": "^8.4.5",
     "vitest": "^4.1.12"

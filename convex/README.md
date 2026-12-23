@@ -26,8 +26,9 @@ Use `npm run typecheck`, `npm test` and `npm run build` from the root.
   occurrence of the event. Use that argument for repeated refusals and failures.
   `SAMPLE_TAPE_SEED` selects the family, food and bedtime tapes.
 
-The rules run in memory. No case storage, scheduled jobs or photo checks are
-wired up yet. The tests in `tests/` supply the inputs directly.
+The case rules still run in memory. The separate [Telegram experiment](../docs/photon-findings.md)
+uses scheduled replies and temporary file storage without starting a case.
+Its bot username is configured once in `photon.ts`.
 
 ## Sample images
 

@@ -8,8 +8,11 @@
  * @module
  */
 
+import type * as agent from "../agent.js";
+import type * as http from "../http.js";
 import type * as lib_lines from "../lib/lines.js";
 import type * as lib_story from "../lib/story.js";
+import type * as photon from "../photon.js";
 
 import type {
   ApiFromModules,
@@ -18,8 +21,11 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  agent: typeof agent;
+  http: typeof http;
   "lib/lines": typeof lib_lines;
   "lib/story": typeof lib_story;
+  photon: typeof photon;
 }>;
 
 /**
@@ -48,4 +54,6 @@ export declare const internal: FilterApi<
   FunctionReference<any, "internal">
 >;
 
-export declare const components: {};
+export declare const components: {
+  photon: import("@photon-ai/convex/_generated/component.js").ComponentApi<"photon">;
+};

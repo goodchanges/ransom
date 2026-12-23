@@ -1,0 +1,98 @@
+# Photon Beta and Telegram experiment
+
+Tested on 23 December 2026 in one private Telegram chat on the Convex
+development deployment. The checks used `@photon-ai/convex` 0.3.1 with
+webhook API version `2026-07-01`. The tester reported the visible replies.
+Read-only checks of the component's inbound and outbox rows confirmed the
+test markers, types, send status and timing without printing private values.
+
+## Live results
+
+| Test | Observation |
+| --- | --- |
+| Text | A plain-text `ping` produced the game notice and the echoed word. |
+| Photo | A single attachment downloaded as `image/jpeg`, 132,223 bytes. |
+| Photo with caption | A single attachment downloaded as `image/jpeg`, 148,947 bytes. The caption matched the test phrase at `content.metadata.caption.text`, with format `plain`. |
+| Start link | Opening `https://t.me/<bot>?start=TEST123` produced plain text `/start TEST123` in `content.text`. Two matching inputs were recorded. Both were echoed with the code intact. |
+| Scheduled message | The outbox marked one follow-up sent without a turn ID. The tester received it between the photo replies. |
+| Web link | The follow-up contained `https://buildbreak.sh` on its own line in plain text. The tester could tap it and saw no preview in this chat. |
+
+The follow-up was queued 60.290 seconds after the incoming ping was stored
+and marked sent at 60.871 seconds. The echo was marked sent at 0.967 seconds,
+so the two sends were **59.904 seconds apart**. The tester described the
+follow-up as appearing instantly. These timestamps measure server sends.
+We have no device display timestamps to reconcile that difference.
+
+## Observed photo shape
+
+These are the field names and types seen in the two incoming messages
+(`args.messages[0]`). Actual values are omitted. Empty objects were empty
+in these samples. This describes the two observations, not a general schema.
+
+```ts
+type PhotoMessage = {
+  content: {
+    attachmentId: string
+    type: string
+    metadata?: { caption: { format: string, text: string } }
+  }
+  createdAt: string
+  deletedAt: null
+  id: string
+  metadata: {}
+  platform: string
+  projectId: string
+  receivedBy: {
+    details: { resourceId: string }
+    handle: string
+    id: string
+    kind: string
+    metadata: {}
+    platform: string
+    projectId: string
+  }
+  sentBy: {
+    details: {}
+    handle: string
+    id: string
+    kind: string
+    metadata: { displayName: string }
+    platform: string
+    projectId: string
+  }
+  space: {
+    details: {}
+    id: string
+    kind: string
+    metadata: {}
+    participantIds: string[]
+    platform: string
+    projectId: string
+  }
+  status: string
+  timestamps: { receivedAt: string }
+  updatedAt: string
+}
+```
+
+Both messages had `content.type` equal to `attachment`. Only the captioned
+photo had `content.metadata`. Neither message had a `parts` array. A grouped
+message is covered separately by a synthetic test.
+
+## Notes against AGENTS.md
+
+- The tested route, event, webhook version, attachment endpoint and scheduled
+  sends matched the project notes. The two open questions were resolved for
+  this chat. Use the attachment's nested caption and parse the start code
+  from plain command text. The bot username lives in `convex/photon.ts`.
+- In addition to bearer authentication, the experiment sends
+  `Photon-Version: 2026-07-01` on downloads. Both real photos succeeded on
+  the first attempt. Only local tests exercised the [not-ready response](https://photon.codes/docs/beta/api-reference/attachments/download-attachment),
+  the numeric `Retry-After` delay and the three-attempt limit.
+- Both files were stored, read back and deleted. A check of Convex file
+  storage found zero files left from the test window. The experiment checks
+  image type, signature and size, but does no visual safety screening.
+- The temporary structure logger was removed and the development deployment
+  updated. The [Photon component](https://photon.codes/docs/beta/integrations/convex)
+  retains message records separately and stores send credentials in its
+  configuration table. Restrict access to deployment data.
