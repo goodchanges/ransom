@@ -1,8 +1,13 @@
-import { StrictMode } from "react";
+import { lazy, StrictMode, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { ConvexProvider, ConvexReactClient } from "convex/react";
 
+const Lab = import.meta.env.DEV && window.location.pathname === "/lab"
+  ? lazy(() => import("./TapeLab"))
+  : null;
+
 function App() {
+  if (Lab) return <Suspense fallback={null}><Lab /></Suspense>;
   return (
     <main>
       <h1>Ransom</h1>

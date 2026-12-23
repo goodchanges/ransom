@@ -1,0 +1,149 @@
+.tape {
+  container-type: inline-size;
+  background: #1d1d1d;
+  color: white;
+  box-shadow: inset 0 2px #50504e, 0 4px #111, 1px 8px 12px #38260d30;
+  border: 2px solid #151513;
+  border-radius: 10px;
+  padding: clamp(6px, 1vw, 12px) clamp(6px, 1vw, 12px) 0;
+  font: 700 16px/1.2 Arial, sans-serif;
+}
+.screen {
+  position: relative;
+  overflow: hidden;
+  background: #111;
+  aspect-ratio: 16 / 9;
+  border-radius: 3px;
+}
+.screen video, .screen canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.screen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(transparent 0 2px, #1b0a0014 2px 3px),
+    radial-gradient(ellipse, transparent 50%, #1607014a);
+  box-shadow: inset 0 0 1cqw #150c0950;
+  pointer-events: none;
+}
+.viewfinder {
+  --arm: 3.5cqw;
+  --line: max(1.5px, .32cqw);
+  --white: linear-gradient(#fff, #fff);
+  position: absolute;
+  z-index: 1;
+  inset: 4.8% 3%;
+  background:
+    var(--white) top left, var(--white) top right, var(--white) bottom left, var(--white) bottom right,
+    var(--white) left top, var(--white) right top, var(--white) left bottom, var(--white) right bottom;
+  background-repeat: no-repeat;
+  background-size:
+    var(--arm) var(--line), var(--arm) var(--line), var(--arm) var(--line), var(--arm) var(--line),
+    var(--line) var(--arm), var(--line) var(--arm), var(--line) var(--arm), var(--line) var(--arm);
+  font: 700 max(11px, 2.65cqw)/1 "Courier New", monospace;
+  text-shadow: 1px 1px 2px #000, 0 0 4px #000;
+}
+.rec, .battery, .tape-date, .timecode { position: absolute; }
+.rec { top: 5%; left: 3%; font-size: 1.22em; letter-spacing: .025em; }
+.rec::before {
+  content: "";
+  display: inline-block;
+  width: .7em;
+  height: .7em;
+  border-radius: 50%;
+  margin-right: .35em;
+  background: #ff3227;
+  box-shadow: 0 0 4px #6200009c;
+}
+.battery {
+  top: 5%;
+  right: 3.6%;
+  width: 1.85em;
+  height: .74em;
+  border: var(--line) solid white;
+  padding: var(--line);
+  background: linear-gradient(to right, white 29%, transparent 29% 35%, white 35% 65%, transparent 65%) content-box;
+  filter: drop-shadow(1px 1px 1px #0008);
+}
+.battery::after {
+  content: "";
+  position: absolute;
+  height: 60%;
+  width: .17em;
+  left: calc(100% + var(--line));
+  top: 20%;
+  background: white;
+}
+.tape-date { bottom: 4%; left: 3%; }
+.timecode { bottom: 4%; right: 3%; }
+.captions {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  bottom: 16.5%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 91%;
+  padding: .18em .46em .22em;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  background: #0e0d0cf2;
+  font-size: clamp(14px, 4cqw, 40px);
+  line-height: 1.13;
+  border-radius: 2px;
+}
+.captions:empty { display: none; }
+.spoken { color: #ffdf24; }
+.transcript {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.transport {
+  display: flex;
+  align-items: center;
+  gap: clamp(8px, 2cqw, 18px);
+  min-height: clamp(42px, 8.5cqw, 58px);
+  padding: 0 1cqw;
+}
+.transport button {
+  display: flex;
+  align-items: center;
+  gap: .35em;
+  white-space: nowrap;
+  cursor: pointer;
+  min-height: 38px;
+  padding: 0 3px;
+  border: none;
+  color: white;
+  background: none;
+  font: 700 clamp(12px, 3cqw, 15px)/1 Arial, sans-serif;
+}
+.transport button:hover, .transport button:first-child { color: #ffdf24; }
+.transport svg { width: 1.45em; fill: currentColor; }
+.transport input {
+  appearance: none;
+  height: 30px;
+  margin: 0;
+  flex: 1;
+  min-width: 2em;
+  cursor: pointer;
+  background: linear-gradient(#ffdf24, #ffdf24) left center no-repeat,
+    linear-gradient(#91918d, #91918d) left center no-repeat;
+}
+.transport input::-webkit-slider-thumb {
+  appearance: none;
+  width: 13px;
+  height: 13px;
+  background: #ffdf24;
+  border-radius: 50%;
+}
+.transport input::-moz-range-thumb { background: #ffdf24; border: 0; }
+.transport :focus-visible { outline: 2px solid #ffdf24; outline-offset: 2px; }
