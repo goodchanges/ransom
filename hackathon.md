@@ -13,7 +13,7 @@
 - **Auth:** Other
 - **AI models:** qwen/qwen3.8-27b
 - **Started:** 2026-12-23T15:01:35Z
-- **Last updated:** 2026-12-23T19:10:38Z
+- **Last updated:** 2026-12-23T19:52:45Z
 
 ## Partner evidence
 
@@ -104,3 +104,11 @@ Groq reports visible evidence under daily, visitor and minute limits. The story 
 Development used one model lookup and 14 photo requests, including two failed checks. Three early chore readings were wrong. After clarifying the task criteria, all four proof checks matched the pictures. The reports were saved without hand edits.
 Chrome played all three uploaded teddy tapes in 26.4 seconds. All three toy checks passed, but the mouth estimates were inaccurate. All pictures were AI-generated samples. Real phone photos have not been tested yet.
 All 244 tests, type checking and the production build passed. Safety, instruction injection and timeout tests used mocked responses.
+
+### 2026-12-23 - c0f3e25
+
+Visitors can preview a moving mouth, correct a missing guess and play a 90-second spoon case with an uploaded toy. Matching desk demos offer recorded proof alongside the camera (`src/OwnToy.tsx`, `src/CasePage.tsx`).
+Convex derives the check image from the tape upload, strips multipart APP2 metadata and paces up to three Groq calls a minute. Waiting checks recheck the case and budget before sending (`convex/lib/checkImage.ts`, `convex/usage.ts`, `convex/vision.ts`).
+All three toys and a portrait crop were within 0.026 per axis at displayed precision. We made 17 development photo calls, including one failed check. Real phone pictures remain untested.
+In Chrome at 360 × 740, Groq rejected a messy desk and accepted a clean desk with a spoon. The teddy was free after 36.5 seconds. Timings and rate headers are in `convex/README.md`.
+All 268 tests, type checking and the production build passed. Race, expiry and case-ending tests used simulated time and mocked responses.
