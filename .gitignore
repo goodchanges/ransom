@@ -10,3 +10,7 @@ coverage/
 npm-debug.log*
 .DS_Store
 Thumbs.db
+
+# Local planning notes and full-resolution AI sample sources
+/CODEX-PROMPTS.md
+/sample-originals/

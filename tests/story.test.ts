@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  applyAction, canReleaseOnHonour, createCase, loyaltyAt, tapeTimes,
+  applyAction, canReleaseOnHonour, createCase, loyaltyAt, tapeTimes, kevinTimes, proofExpiresAt,
   type Finding, type ProofResult, type StoryAction, type StoryCase,
 } from "../convex/lib/story";
 
@@ -90,6 +90,62 @@ describe("case setup and timing in milliseconds", () => {
   });
 });
 
+describe("whole-millisecond schedules", () => {
+  it.each([90_001, 90_003, 90_007, 21_600_013])("never schedules or drops a fractional tape for %i ms", duration => {
+    let state = createCase({ ...details, deadlineAt: startAt + duration }, 0).state;
+    const due = tapeTimes(state);
+    expect(due).toEqual([startAt, startAt + Math.ceil(duration / 2), startAt + Math.ceil(duration * 17 / 20)]);
+    for (const tape of [1, 2, 3] as const) {
+      const when = due[tape - 1]!;
+      const action = { type: "tape", tape } as const;
+      expect(applyAction(state, action, when - 1).events).toEqual([]);
+      const step = applyAction(state, action, when);
+      expect(step.events).toEqual([`tape${tape}`]);
+      state = step.state;
+      expect(applyAction(state, action, when + 1)).toEqual({ state, events: [] });
+    }
+  });
+
+  it("schedules Kevin at 25% and 70%, rounded up only when needed", () => {
+    expect(kevinTimes(fresh())).toEqual({ aside: startAt + 22_500, warning: startAt + 63_000 });
+    expect(kevinTimes({ startAt, deadlineAt: deadlineAt + 1 })).toEqual({
+      aside: startAt + 22_501, warning: startAt + 63_001,
+    });
+    expect(kevinTimes({ startAt, deadlineAt: startAt + 21_600_000 })).toEqual({
+      aside: startAt + 5_400_000, warning: startAt + 15_120_000,
+    });
+  });
+
+  it.each(["aside", "warning"] as const)("delivers Kevin's %s once while held, even if the job is late", type => {
+    const state = createCase({ ...details, deadlineAt: deadlineAt + 1 }, 0).state;
+    const due = startAt + (type === "aside" ? 22_501 : 63_001);
+    expect(applyAction(state, { type }, due - 1)).toEqual({ state, events: [] });
+    for (const now of [due, due + 10]) {
+      const step = applyAction(state, { type }, now);
+      expect(step.events).toEqual([type]);
+      expect(applyAction(step.state, { type }, now + 1)).toEqual({ state: step.state, events: [] });
+    }
+    const waiting = submit(state, deadlineAt).state;
+    expect(applyAction(waiting, { type }, state.deadlineAt)).toEqual({ state: waiting, events: [] });
+    expect(applyAction(waiting, { type }, state.deadlineAt + 1).events).toEqual([]);
+    const joined = applyAction(state, { type }, state.deadlineAt);
+    expect(joined.events).toEqual(["joined"]);
+    expect(applyAction(joined.state, { type }, state.deadlineAt + 1).events).toEqual([]);
+  });
+
+  it("tracks the two Kevin jobs independently", () => {
+    let state = fresh();
+    for (const type of ["aside", "warning"] as const) {
+      const step = applyAction(state, { type }, kevinTimes(state)[type]);
+      expect(step.events).toEqual([type]);
+      state = step.state;
+    }
+    for (const type of ["aside", "warning"] as const) {
+      expect(applyAction(state, { type }, deadlineAt - 1)).toEqual({ state, events: [] });
+    }
+  });
+});
+
 describe("proof timing", () => {
   it("frees on time when both checks pass before the deadline", () => {
     const step = judge(submit(fresh()).state, accepted, startAt + 100);
@@ -144,6 +200,68 @@ describe("proof timing", () => {
     expect(judge(rejected, missing, startAt + 4)).toEqual({ state: rejected, events: [] });
     const next = submit(rejected, startAt + 5, "photo-2").state;
     expect(judge(next, accepted, startAt + 6)).toEqual({ state: next, events: [] });
+  });
+});
+
+describe("photo check expiry", () => {
+  const expire = { type: "expireProof", id: "photo-1" } as const;
+  const sent = deadlineAt - 10_000;
+  const expiry = sent + 60_000;
+
+  it("exports an absolute expiry and honours the last valid millisecond", () => {
+    const pending = submit(fresh(), sent).state;
+    expect(proofExpiresAt(sent)).toBe(expiry);
+    expect(applyAction(pending, expire, expiry - 1)).toEqual({ state: pending, events: [] });
+    expect(judge(pending, accepted, expiry - 1).state.release).toBe("onTime");
+  });
+
+  it("expires at 60 seconds exactly, then applies a deferred deadline just once", () => {
+    const waiting = applyAction(submit(fresh(), sent).state, deadline, deadlineAt).state;
+    const step = applyAction(waiting, expire, expiry);
+    expect(step.events).toEqual(["failed", "joined"]);
+    expect(step.state).toMatchObject({ pendingProof: null, tries: 0, status: "joined" });
+    expect(applyAction(step.state, expire, expiry + 1)).toEqual({ state: step.state, events: [] });
+    expect(judge(step.state, accepted, expiry + 2)).toEqual({ state: step.state, events: [] });
+  });
+
+  it.each([accepted, missing, { kind: "refused" } as const])("ignores %j at expiry even before the timeout job runs", result => {
+    const step = judge(submit(fresh(), sent).state, result, expiry);
+    expect(step.events).toEqual(["failed", "joined"]);
+    expect(step.state).toMatchObject({ pendingProof: null, tries: 0, release: null, status: "joined" });
+  });
+
+  it("still applies the deadline if the timeout job was lost", () => {
+    const step = applyAction(submit(fresh()).state, deadline, deadlineAt);
+    expect(step.events).toEqual(["failed", "joined"]);
+    expect(step.state.status).toBe("joined");
+  });
+
+  it("allows a new photo at expiry and ignores old verdicts and jobs", () => {
+    const expired = submit(fresh()).state;
+    const retry = submit(expired, startAt + 60_000, "new");
+    expect(retry.events).toEqual(["failed"]);
+    expect(retry.state).toMatchObject({ status: "held", tries: 0, pendingProof: { id: "new" } });
+    const state = retry.state;
+    expect(judge(state, missing, startAt + 60_001)).toEqual({ state, events: [] });
+    expect(applyAction(state, expire, startAt + 60_002)).toEqual({ state, events: [] });
+    expect(judge(state, accepted, startAt + 60_003, "new").state.release).toBe("onTime");
+  });
+
+  it("removes a stuck check even when the case already joined", () => {
+    const pending = submit(fresh(), deadlineAt).state;
+    const step = applyAction(pending, expire, deadlineAt + 60_000);
+    expect(step.events).toEqual(["failed"]);
+    expect(step.state).toMatchObject({ status: "joined", pendingProof: null, tries: 0 });
+  });
+
+  it("unblocks honour release without waiting for the timeout job", () => {
+    const first = judge(submit(fresh()).state, missing).state;
+    const second = judge(submit(first, startAt, "b").state, missing, startAt, "b").state;
+    const pending = submit(second, sent, "c").state;
+    expect(applyAction(pending, honour, expiry - 1).events).toEqual([]);
+    const step = applyAction(pending, honour, expiry);
+    expect(step.events).toEqual(["failed", "joined", "honourWonBack"]);
+    expect(step.state).toMatchObject({ tries: 2, status: "freed", release: "wonBack", pendingProof: null });
   });
 });
 
@@ -212,7 +330,7 @@ it("freed is final for every action, including future tapes, warnings and deadli
   const freed = Object.freeze(judge(submit(fresh()).state, accepted).state);
   const actions: StoryAction[] = [
     { type: "tape", tape: 1 }, { type: "tape", tape: 2 }, { type: "tape", tape: 3 },
-    { type: "warning" }, deadline, honour, { type: "submit", id: "new" },
+    { type: "aside" }, { type: "warning" }, { type: "expireProof", id: "photo-1" }, deadline, honour, { type: "submit", id: "new" },
     { type: "judge", id: "photo-1", result: missing },
   ];
   for (const now of [startAt, startAt + 80_000, deadlineAt, deadlineAt + 1]) {

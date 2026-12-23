@@ -10,6 +10,8 @@ type CaseState = CaseDetails & {
   proofObject: ProofObject;
   tries: number;
   lastTape: 0 | Tape;
+  asideSent: boolean;
+  warningSent: boolean;
 };
 
 type ActiveCase = CaseState & {
@@ -38,14 +40,14 @@ const decisions = {
 } as const satisfies Record<Finding, Record<Finding, string>>;
 
 export type StoryEvent =
-  | "opening" | `tape${Tape}` | "warning" | "joined"
+  | "opening" | `tape${Tape}` | "aside" | "warning" | "joined"
   | (typeof decisions)[Finding][Finding] | "wonBack" | "refused" | "failed"
   | "honourOffered" | "honourAccepted" | "honourWonBack";
 
 export type StoryAction =
   | { type: "tape"; tape: Tape }
-  | { type: "warning" | "deadline" | "honour" }
-  | { type: "submit"; id: string }
+  | { type: "aside" | "warning" | "deadline" | "honour" }
+  | { type: "submit" | "expireProof"; id: string }
   | { type: "judge"; id: string; result: ProofResult };
 
 type Step = { state: StoryCase; events: StoryEvent[] };
@@ -61,15 +63,28 @@ export function createCase({ sample, ...details }: CaseDetails & { sample?: bool
   return {
     state: {
       ...details, proofObject, status: "held", tries: 0,
-      lastTape: 0, pendingProof: null, release: null,
+      lastTape: 0, asideSent: false, warningSent: false,
+      pendingProof: null, release: null,
     },
     events: ["opening"],
   };
 }
 
-export function tapeTimes({ startAt, deadlineAt }: Timing): [number, number, number] {
-  const duration = deadlineAt - startAt;
-  return [startAt, startAt + duration / 2, startAt + duration * 0.85];
+// The scheduler and the delivery guard must agree on the first valid whole millisecond.
+function atPercent({ startAt, deadlineAt }: Timing, percent: number): number {
+  return Math.ceil(startAt + (deadlineAt - startAt) * percent / 100);
+}
+
+export function tapeTimes(timing: Timing): [number, number, number] {
+  return [atPercent(timing, 0), atPercent(timing, 50), atPercent(timing, 85)];
+}
+
+export function kevinTimes(timing: Timing) {
+  return { aside: atPercent(timing, 25), warning: atPercent(timing, 70) };
+}
+
+export function proofExpiresAt(submittedAt: number): number {
+  return submittedAt + 60_000;
 }
 
 export function loyaltyAt({ startAt, deadlineAt }: Timing, now: number): number {
@@ -80,7 +95,13 @@ export function canReleaseOnHonour(state: StoryCase): boolean {
   return state.status !== "freed" && !state.pendingProof && state.tries >= 2;
 }
 
-// Every action observes expiry, even if the deadline job itself is late.
+// Expiry takes priority over both a verdict and the deadline, even if the job is late.
+function expireCheck(state: ActiveCase, now: number, events: StoryEvent[]): ActiveCase {
+  if (!state.pendingProof || now < proofExpiresAt(state.pendingProof.submittedAt)) return state;
+  events.push("failed");
+  return { ...state, pendingProof: null };
+}
+
 function checkDeadline(state: ActiveCase, now: number, events: StoryEvent[]): ActiveCase {
   if (state.status !== "held" || now < state.deadlineAt) return state;
   if (state.pendingProof && state.pendingProof.submittedAt < state.deadlineAt) return state;
@@ -102,14 +123,26 @@ export function applyAction(previous: StoryCase, action: StoryAction, now: numbe
   const events: StoryEvent[] = [];
   if (previous.status === "freed" || now < previous.startAt) return { state: previous, events };
   if (!Number.isFinite(now)) throw new RangeError("Expected a finite action time.");
-  let state = checkDeadline(previous, now, events);
+  if (action.type === "expireProof" && action.id !== previous.pendingProof?.id) {
+    return { state: previous, events };
+  }
+  let state = expireCheck(previous, now, events);
+  state = checkDeadline(state, now, events);
 
   switch (action.type) {
+    case "expireProof":
     case "deadline":
       break;
-    case "warning":
-      if (state.status === "held" && now < state.deadlineAt) events.push("warning");
+    case "aside":
+    case "warning": {
+      const sent = action.type === "aside" ? "asideSent" : "warningSent";
+      const due = kevinTimes(state)[action.type];
+      if (state.status === "held" && !state[sent] && now >= due && now < state.deadlineAt) {
+        state = { ...state, [sent]: true };
+        events.push(action.type);
+      }
       break;
+    }
     case "tape": {
       const due = tapeTimes(state)[action.tape - 1]!;
       if (state.status === "held" && now >= due && now < state.deadlineAt && action.tape > state.lastTape) {

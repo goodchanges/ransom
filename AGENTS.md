@@ -42,12 +42,14 @@ Status is `held`, `freed` or `joined`.
 - A case has a toy name, toy photo, chore, proof object, `startAt` and `deadlineAt`.
 - **Proof object:** a random household item that must appear in the proof photo, so an old photo can't be reused. Pick from: spoon, sock, mug, banana, roll of tape, playing card. Sample cases always use the spoon.
 - **Tapes** land at 0%, 50% and 85% of the time between start and deadline.
+- **Kevin** sends an aside at 25% and a warning at 70%. Each fires once, only while held and before the deadline. Round tape and Kevin times up to the first whole millisecond at or after the target. Repeated jobs must not repeat a message.
 - **Loyalty** is 100 at the start and falls in a straight line to 0 at the deadline. Derive it from timestamps; do not store it.
 - **Deadline:** `held` becomes `joined`, unless a proof submitted before the deadline is still being checked. Then the result of that check decides.
+- **Check expiry:** a proof check expires exactly 60 seconds after submission. Treat it as a failed check, use no try, apply the deadline if it has passed and ignore any late result. A new photo or an honour release can proceed once the check has expired.
 - **Proof** can be sent while `held` or `joined`. Accept it only when the chore looks done AND the proof object is visible. Either one gives `freed`. Record whether the toy was freed on time or won back.
 - **Not accepted** (no, or unsure) gives a specific reason and counts as a try. After two such tries, offer an honour-system release.
 - A photo refused for safety, or a failed AI call, does not count as a try.
-- `freed` is final. No tape, warning or deadline may fire after it.
+- `freed` is final. No tape, aside, warning or deadline may fire after it.
 
 ## Privacy and safety
 

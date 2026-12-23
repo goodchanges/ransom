@@ -1,9 +1,11 @@
 import type { ProofObject, StoryEvent } from "./story";
 
-type Details = { toyName: string; chore: string; proofObject: ProofObject };
+type Details = { toyName: string; chore: string; proofObject: ProofObject; tries?: number };
 type Words = { name: string; task: string; item: ProofObject };
 type Six = [string, string, string, string, string, string];
 export type Line = { speaker: "Boss" | "Kevin" | "Toy"; text: string };
+
+export const SAMPLE_TAPE_SEED = 5;
 
 // Each column across the three tapes tells one story. Use the same seed throughout a case.
 const variants = {
@@ -16,28 +18,36 @@ const variants = {
     `This is a game. We have ${name}. ${task}. Show a ${item} in the photo. Read this in a deeper voice.`,
   ],
   tape1: () => [
-    "Please hurry. I told them I'd be home before breakfast.",
-    "Come get me. Kevin's reading me the back of a cereal box.",
-    "I miss my spot on your bed. Leave the dent.",
-    "Please come soon. I'm staying in my bag until you get here.",
-    "They've called a meeting. Please get me out of it.",
-    "I can't sleep here. Nobody knows which side of the pillow I like.",
+    "Please hurry. I told them I'd be home before breakfast. Kevin just asked how I like my toast.",
+    "Come get me. Kevin's reading me the back of a cereal box. We're still on the ingredients.",
+    "I miss my spot on your bed. Please leave the dent exactly as it is until I get back.",
+    "Please hurry. I'm staying in my bag until you get here. I've zipped it up from the inside.",
+    "They've called a meeting about what to call the gang. Please get me out before we go round the room.",
+    "Please, I have a family. Just do the chore. In case it wasn't clear, you're the family.",
   ],
   tape2: () => [
-    "They cut the toast into little triangles. Even on weekdays.",
-    "There's a maze on the other side. Kevin's stuck. I've got a pencil.",
-    "They cleared a shelf for me. I can see the trains.",
-    "Kevin put a little rug outside my bag.",
-    "I got to pick the biscuits. They wrote my choice in the minutes.",
-    "Kevin found the cool side. He marked it with a little flag.",
+    "They cut the toast into little triangles. Even on weekdays. Kevin keeps one warm under an upside-down cup.",
+    "There's a maze on the other side. Kevin's been stuck in the same corner since lunch. I've got a pencil.",
+    "They cleared a shelf for me by the window. I can see the trains without standing on a book.",
+    "Kevin put a little rug outside my bag. He wipes his feet before he leans in to say goodnight.",
+    "I got to pick the biscuits. They put my name in the minutes next to the words “excellent suggestion”.",
+    "The food is actually very good here. Kevin cuts the crusts off, then brings them back as breadsticks.",
   ],
   tape3: () => [
-    "I've put my name down for breakfast tomorrow.",
-    "We finished the maze. We're going shopping for the sequel.",
-    "The 4:15 just went past. I think the driver waved.",
-    "Would you mind taking your shoes off before you come in?",
-    "I've called a meeting.",
-    "Kevin turns my pillow over in the night. When did you last do that?",
+    "I've put my name down for breakfast tomorrow. If you finish early, could you come after the toast?",
+    "We finished the maze together. We're going to the supermarket for the sequel as soon as Kevin finds his shoes.",
+    "The driver of the afternoon train waved back today. I can't just leave now without telling him.",
+    "If you're coming to get me, take your shoes off. I've just cleaned the rug with a toothbrush.",
+    "I've called a meeting. We're going to discuss your request to take me home. You can wait outside.",
+    "Kevin tucks me in. When did you last tuck me in? Pulling the duvet over both of us doesn't count.",
+  ],
+  aside: ({ name }) => [
+    `${name} likes the toast a bit burnt. good news about my cooking`,
+    `turns out ${name} likes the bit at the end of a book about the author`,
+    `i thought ${name} liked all the trains. apparently it's just the red one`,
+    `${name} likes the zip open just enough to see out`,
+    `${name} eats the plain biscuits first so there's still a good one to look forward to`,
+    `i put out two blankets and ${name} picked the blue one twice`,
   ],
   warning: ({ name }) => [
     `hurry. ${name} just asked what time we do breakfast`,
@@ -177,17 +187,39 @@ const variants = {
   ],
 } satisfies Record<StoryEvent, (words: Words) => Six>;
 
-export function lineFor(event: StoryEvent, details: Details, seed: number): Line {
+const actionVerbs = new Set([
+  "arrange", "bring", "brush", "buy", "call", "change", "clean", "clear", "collect", "complete",
+  "cook", "declutter", "do", "dry", "dust", "empty", "feed", "file", "finish", "fix", "fold",
+  "get", "give", "go", "hang", "iron", "load", "make", "mop", "organise", "organize", "pack",
+  "pick", "prepare", "put", "read", "remove", "return", "scrub", "send", "sort", "study",
+  "sweep", "take", "tidy", "unload", "unpack", "vacuum", "wash", "water", "wipe", "write",
+]);
+
+function bossTask(chore: string): string {
+  const task = chore.trim().replace(/\s+/gu, " ")
+    .replace(/[.!?]+$/u, "").trimEnd()
+    .replace(/^i (?:need to|have to|should|must|want to) /iu, "")
+    .replace(/\bmyself\b/giu, "yourself")
+    .replace(/\bmy\b/giu, "your");
+  if (!task) return "Do the chore";
+  const first = task.split(" ", 1)[0]!.toLowerCase();
+  if (!actionVerbs.has(first)) return `The job is ${task}`;
+  return task.charAt(0).toUpperCase() + task.slice(1);
+}
+
+// Pass a zero-based occurrence for repeat events that don't increment tries.
+export function lineFor(event: StoryEvent, details: Details, seed: number, occurrence = details.tries ?? 0): Line {
   if (!Number.isSafeInteger(seed)) throw new RangeError("Use an integer case seed.");
-  const speaker = event === "warning" ? "Kevin" : event.startsWith("tape") ? "Toy" : "Boss";
-  const chore = details.chore.trim().replace(/[.!?]+$/u, "");
-  const words = {
+  if (!Number.isSafeInteger(occurrence) || occurrence < 0) throw new RangeError("Use a nonnegative occurrence.");
+  const tape = event.startsWith("tape");
+  const speaker = event === "warning" || event === "aside" ? "Kevin" : tape ? "Toy" : "Boss";
+  const choices = variants[event]({
     name: details.toyName.trim().replace(/[.!?]+$/u, ""),
-    task: chore.charAt(0).toUpperCase() + chore.slice(1),
+    task: bossTask(details.chore),
     item: details.proofObject,
-  };
-  const choices = variants[event](words);
-  let text = choices[Math.abs(seed) % choices.length]!;
+  });
+  const offset = tape ? 0 : occurrence % choices.length;
+  let text = choices[(Math.abs(seed) % choices.length + offset) % choices.length]!;
   if (event === "joined") text += " Send proof to win them back.";
   if (event === "failed" || event === "refused") text += " No try used.";
   return { speaker, text: speaker === "Kevin" ? text.toLowerCase() : text };
