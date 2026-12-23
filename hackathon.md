@@ -11,9 +11,9 @@
 - **Partner stack:** convex, photon
 - **Convex features:** schema, indexes, live queries, mutations, scheduled functions, file storage, HTTP actions, actions, internal actions, React client, registered component
 - **Auth:** Other
-- **AI models:** none
+- **AI models:** qwen/qwen3.8-27b
 - **Started:** 2026-12-23T15:01:35Z
-- **Last updated:** 2026-12-23T18:42:06Z
+- **Last updated:** 2026-12-23T19:10:38Z
 
 ## Partner evidence
 
@@ -96,3 +96,11 @@ Demo owners can choose “Ignore them” after each tape. Convex delivers Kevin�
 Early winners can play missed tapes under “Kevin kept filming” without changing the case (`src/Endings.tsx`). The home page plays pancakes. Phones show the latest message above the job.
 Chrome at 1366×768 and 360×740 passed early release with both missed tapes, skipping to membership and winning back, and two rejections. All three photos stayed visible with the verdict for every toy.
 All 192 tests, type checking and the production build passed. A separate Chrome check confirmed that speech ending without starting falls back to silent playback at normal speed.
+
+### 2026-12-23 - 378f4af
+
+Visitors can upload a toy, adjust its mouth and choose a deadline. Convex strips photo metadata and requires a single-use approval before starting an uploaded case (`convex/cases.ts`, `src/OwnToy.tsx`).
+Groq reports visible evidence under daily, visitor and minute limits. The story decides the outcome. Sample proofs replay the final three desk reports without using Groq (`convex/vision.ts`, `src/samples.ts`).
+Development used one model lookup and 14 photo requests, including two failed checks. Three early chore readings were wrong. After clarifying the task criteria, all four proof checks matched the pictures. The reports were saved without hand edits.
+Chrome played all three uploaded teddy tapes in 26.4 seconds. All three toy checks passed, but the mouth estimates were inaccurate. All pictures were AI-generated samples. Real phone photos have not been tested yet.
+All 244 tests, type checking and the production build passed. Safety, instruction injection and timeout tests used mocked responses.
