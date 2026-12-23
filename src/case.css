@@ -37,6 +37,8 @@
 .photo-strip img { display:block; width:100%; aspect-ratio:2.2; object-fit:cover }
 .photo-strip span { padding:0 5px; min-height:36px; gap:2px; font-size:15px; font-weight:bold; letter-spacing:-.025em; justify-content:space-between }
 .photo-strip button:enabled:hover { background:var(--cyan) }
+.real-proof p { color:var(--quiet); font-size:14px; max-width:50ch; margin-bottom:10px }
+.task strong { min-width:0 }
 .honour { margin-top:13px; text-decoration:underline }
 .latest { display:none }
 .inbox { position:sticky; top:20px; min-width:0 }

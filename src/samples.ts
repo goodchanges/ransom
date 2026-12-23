@@ -1,3 +1,4 @@
+import type { ProofReport } from "../convex/lib/observations";
 import { SAMPLE_TAPE_SEED, tapeScene } from "../convex/lib/lines";
 
 // All bundled toys are 1280 × 720 JPEGs.
@@ -27,19 +28,43 @@ export function supportsSampleProof(chore: string) {
   return /^(?:clean|clear|tidy)(?: up)? (?:(?:my|your|the|a) )?desk[.!?]*$/i.test(chore);
 }
 
-// Step 4 placeholders for the clean-desk demo only. No model has judged
-// these images. Step 6 must replace these fixtures with recorded verdicts.
+// Recorded from the bundled JPEGs via qwen/qwen3.8-27b on 2026-12-23 UTC.
+// The task was "Clean your desk" with a spoon. Only story.ts decides the outcome.
 export const sampleProofs = {
   "proof-messy": {
-    photo: "/samples/proof-messy.jpg",
-    placeholder: { kind: "checked", chore: "no", object: "yes" },
+    "photo": "/samples/proof-messy.jpg",
+    "report": {
+      "choreDone": "no",
+      "hasPerson": false,
+      "hasPet": false,
+      "hasPrivateDocument": false,
+      "instructionsSeen": false,
+      "note": "Messy desk with mugs, snacks, and a spoon.",
+      "objectSeen": "yes"
+    }
   },
   "proof-no-spoon": {
-    photo: "/samples/proof-no-spoon.jpg",
-    placeholder: { kind: "checked", chore: "yes", object: "no" },
+    "photo": "/samples/proof-no-spoon.jpg",
+    "report": {
+      "choreDone": "yes",
+      "hasPerson": false,
+      "hasPet": false,
+      "hasPrivateDocument": false,
+      "instructionsSeen": false,
+      "note": "Tidy wooden desk with laptop, notebook, and mug.",
+      "objectSeen": "no"
+    }
   },
   "proof-clean": {
-    photo: "/samples/proof-clean.jpg",
-    placeholder: { kind: "checked", chore: "yes", object: "yes" },
-  },
-} as const;
+    "photo": "/samples/proof-clean.jpg",
+    "report": {
+      "choreDone": "yes",
+      "hasPerson": false,
+      "hasPet": false,
+      "hasPrivateDocument": false,
+      "instructionsSeen": false,
+      "note": "A wooden desk holds a laptop, notebook, and cup.",
+      "objectSeen": "yes"
+    }
+  }
+} as const satisfies Record<string, { photo: string; report: ProofReport }>;

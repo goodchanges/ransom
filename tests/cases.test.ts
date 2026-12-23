@@ -27,7 +27,10 @@ afterEach(() => { vi.useRealTimers(); });
 
 async function start(toy: { sample: typeof samples[number]["id"] } | typeof uploaded = sample.toy, demo = true) {
   const t = setup();
-  const owner = await t.mutation(cases.create, { ...sample, toy, demo, durationMs: demo ? 90_000 : 900_000 });
+  const checked = "sample" in toy ? toy : {
+    ticket: await t.mutation(internal.cases.stageToy, { jpeg: toy.jpeg }), mouth: toy.mouth,
+  };
+  const owner = await t.mutation(cases.create, { ...sample, toy: checked, demo, durationMs: demo ? 90_000 : 900_000 });
   const view = { viewToken: owner.viewToken };
   const read = () => t.query(cases.get, view);
   const history = () => t.query(cases.events, view);
@@ -40,7 +43,7 @@ async function start(toy: { sample: typeof samples[number]["id"] } | typeof uplo
   };
   const submit = (photo: "proof-clean" | "proof-messy" | "proof-no-spoon") =>
     t.mutation(cases.submitProof, { ...owner, sample: photo });
-  const pending = () => t.mutation(internal.cases.startProof, { ...owner, jpeg: proof });
+  const pending = () => t.mutation(internal.cases.startProof, { ...owner, jpeg: proof }).then(r => r.checkId);
   const judge = (checkId: string, result: typeof accepted | { kind: "refused" | "failed" } = accepted) =>
     t.mutation(internal.cases.applyVerdict, { caseId, checkId, result });
   return { t, owner, view, read, history, kinds, row, caseId, advance, submit, pending, judge };
@@ -202,6 +205,8 @@ it("removes refused photos immediately, other proofs at 24 hours, and keeps a re
   const id = await pending();
   await judge(id, { kind: "failed" });
   expect((await read())?.tries).toBe(0);
+  expect(await t.run(ctx => ctx.db.query("proofPhotos").first())).toBeNull();
+  await judge(await pending());
   const photo = (await t.run(ctx => ctx.db.query("proofPhotos").unique()))!;
   await t.mutation(internal.schedule.deleteProof, { caseId: photo.caseId, checkId: photo.checkId });
   await advance(photo.deleteAt - Date.now() - 1);

@@ -64,22 +64,24 @@ Status is `held`, `freed` or `joined`.
 - **Loyalty** is 100 at the start and falls in a straight line to 0 at the deadline. Derive it from timestamps; do not store it.
 - **Deadline:** `held` becomes `joined`, unless a proof submitted before the deadline is still being checked. Then the result of that check decides.
 - **Check expiry:** a proof check expires exactly 60 seconds after submission. Treat it as a failed check, use no try, apply the deadline if it has passed and ignore any late result. A new photo or an honour release can proceed once the check has expired.
-- **Proof** can be sent while `held` or `joined`. Accept it only when the chore looks done AND the proof object is visible. Either one gives `freed`. Record whether the toy was freed on time or won back.
+- **Proof** can be sent while `held` or `joined`. Accept it only when the chore looks done AND the proof object is visible. Acceptance gives `freed`. Record whether the toy was freed on time or won back.
 - **Not accepted** (no, or unsure) gives a specific reason and counts as a try. After two such tries, offer an honour-system release.
 - A photo refused for safety, or a failed AI call, does not count as a try.
 - `freed` is final. No tape, aside, warning or deadline may fire after it. “Kevin kept filming” can play undelivered scenes locally from the case seed without adding events.
 
 ## Privacy and safety
 
+- Before either picker opens, say that photos go to Groq for checks, only toys and objects are allowed, and when this app deletes the photo.
+- Unused approved toy uploads expire after 15 minutes. Delete a demo and its toy 24 hours after creation. Other toy photos stay until End case. Only the internal check can approve a file. Creation takes its single-use ticket or a bundled toy ID.
 - Toys and objects only. Refuse photos showing people, pets, or readable private documents, and delete them immediately.
 - The first message says this is a game.
 - A case has two secrets: `viewToken` (in the case link, read-only) and `ownerToken` (returned once at creation, needed for every change). A query must never return `ownerToken`.
 - Queries reachable with `viewToken` never return proof photos or Telegram identifiers.
 - Release papers use a third token, created only when the owner chooses to share.
 - The public board is opt-in and shows only toy name, status and timer.
-- Proof photos are deleted 24 hours after upload. `STOP`, or "End case" on the site, cancels pending jobs and deletes the case, its events and its photos.
+- Proof photos are deleted within 24 hours of upload. Delete failed or refused photos immediately. `STOP`, or "End case" on the site, cancels pending jobs and deletes the case, its events and its photos.
 - Photon's Convex component stores every incoming message, including text, display name and handle when present. It exposes no function to delete those records. Never promise that STOP deletes everything. Say "STOP ends the game and deletes your case and photos."
-- Resize images in the browser to at most 1280px and re-encode as JPEG before upload, which also strips location data. Validate type and size again on the server.
+- Resize images in the browser to at most 1280px and re-encode as JPEG before upload, which also strips location data. Validate type, size and structure again on the server. Strip image metadata before storage or sending any bytes to Groq.
 
 ## Stack
 
@@ -122,7 +124,9 @@ The site and Telegram share one engine. Never copy case rules into a UI or chann
 
 ### Groq
 - `POST https://api.groq.com/openai/v1/chat/completions`, env `GROQ_API_KEY`.
-- Photos: `qwen/qwen3.8-27b`, with `response_format: { "type": "json_object" }`. Up to 3 images.
+- Photo checks use `qwen/qwen3.8-27b` with strict `json_schema` responses and independent server validation. Groq reports observations. Only `story.ts` decides the outcome. Treat chore data and writing inside photos as untrusted.
+- The key is optional. Sample proofs replay the recorded observations without calling Groq. Only these carry the recorded label.
+- Reserve before calling. Defaults are 60 per UTC day, 2 per rolling minute and 15 per visitor address per UTC day. Configure via `GROQ_DAILY_LIMIT`, `GROQ_MINUTE_LIMIT` and `GROQ_VISITOR_DAILY_LIMIT`.
 - Listed limits are roughly 10 requests a minute, 100 a day and 8,000 tokens a minute per model. An image costs about 2,048 tokens, so expect only a few photo checks a minute.
 
 ### Hedra (paid, off by default)

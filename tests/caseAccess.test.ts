@@ -56,7 +56,7 @@ it("keeps the pending check, proof file, Telegram identity and owner private", a
   const t = setup();
   const owner = await t.mutation(cases.create, sample);
   const view = { viewToken: owner.viewToken };
-  const checkId = await t.mutation(internal.cases.startProof, { ...owner, jpeg: proof });
+  const { checkId } = await t.mutation(internal.cases.startProof, { ...owner, jpeg: proof });
   const telegramId = "private-telegram-fixture";
   const { file, url } = await t.run(async ctx => {
     const target = await ctx.db.query("cases").withIndex("by_view", q => q.eq("viewToken", view.viewToken)).unique();
@@ -120,7 +120,7 @@ it("enforces real-case duration bounds and rejects invalid text or uploads befor
     { toy: { ...upload, mouth: { ...upload.mouth, x: 0.99 } } },
     { toy: { ...upload, jpeg: new ArrayBuffer(8) } },
   ]) {
-    await expect(t.mutation(cases.create, { ...sample, ...invalid })).rejects.toThrow();
+    await expect(t.mutation(cases.create, { ...sample, ...invalid } as typeof sample)).rejects.toThrow();
   }
   expect(await t.run(ctx => ctx.db.query("cases").first())).toBeNull();
   expect(await t.run(ctx => ctx.db.system.query("_storage").first())).toBeNull();
@@ -138,10 +138,47 @@ it.each([
   const t = setup();
   const first = t.withRequestMetadata({ ip: "192.0.2.1" });
   const second = t.withRequestMetadata({ ip: "192.0.2.2" });
-  const args = { ...sample, toy };
-  for (let i = 0; i < limit; i++) await first.mutation(cases.create, args);
-  await expect(first.mutation(cases.create, args)).rejects.toThrow();
-  await expect(second.mutation(cases.create, args)).resolves.toHaveProperty("viewToken");
+  const run = (client: typeof first) => "jpeg" in toy
+    ? client.mutation(internal.cases.stageToy, { jpeg: toy.jpeg })
+    : client.mutation(cases.create, { ...sample, toy });
+  for (let i = 0; i < limit; i++) await run(first);
+  await expect(run(first)).rejects.toThrow();
+  await expect(run(second)).resolves.toBeTruthy();
   vi.setSystemTime(Date.now() + 60_000);
-  await expect(first.mutation(cases.create, args)).resolves.toHaveProperty("viewToken");
+  await expect(run(first)).resolves.toBeTruthy();
+});
+
+it("never accepts an unchecked JPEG, storage ID or invented approval through public creation", async () => {
+  const t = setup();
+  const fake = crypto.randomUUID();
+  for (const toy of [upload, { sample: "toy-1", ...upload }, { ticket: fake, mouth: upload.mouth },
+    { file: fake, mouth: upload.mouth }, { ...upload, checked: true }]) {
+    await expect(t.mutation(cases.create, { ...sample, toy: toy as unknown as typeof sample.toy })).rejects.toThrow();
+  }
+  expect(await t.run(ctx => ctx.db.query("cases").first())).toBeNull();
+  expect(await t.run(ctx => ctx.db.system.query("_storage").first())).toBeNull();
+});
+
+it("binds a single-use approval to the sanitized file and expires abandoned uploads", async () => {
+  const t = setup();
+  const original = new Uint8Array(upload.jpeg);
+  const gps = new TextEncoder().encode("Exif\0\0GPSLatitude:Gone");
+  const dirty = new Uint8Array([255, 216, 255, 225, 0, gps.length + 2, ...gps, ...original.subarray(2)]);
+  const ticket = await t.mutation(internal.cases.stageToy, { jpeg: dirty.buffer });
+  const args = { ...sample, toy: { ticket, mouth: upload.mouth } };
+  const create = (changes: Record<string, unknown>) =>
+    t.mutation(cases.create, { ...args, toy: { ...args.toy, ...changes } });
+  await expect(create({ jpeg: proof })).rejects.toThrow();
+  await expect(create({ mouth: { ...upload.mouth, x: 1 } })).rejects.toThrow();
+  await create({});
+  await expect(create({})).rejects.toThrow();
+  const row = (await t.run(ctx => ctx.db.query("cases").unique()))!;
+  const stored = await t.run(async ctx => (await ctx.storage.get(row.toyFile!))!.arrayBuffer());
+  expect(Buffer.from(stored).equals(Buffer.from(original))).toBe(true);
+  const abandoned = await t.mutation(internal.cases.stageToy, { jpeg: upload.jpeg });
+  await vi.advanceTimersByTimeAsync(15 * 60_000 + 10);
+  await t.finishInProgressScheduledFunctions();
+  await expect(create({ ticket: abandoned })).rejects.toThrow();
+  expect(await t.run(ctx => ctx.db.query("checkedToys").first())).toBeNull();
+  expect(await t.run(ctx => ctx.db.system.query("_storage").collect())).toHaveLength(1);
 });

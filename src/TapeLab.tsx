@@ -1,8 +1,10 @@
-import { useEffect, useState, type PointerEvent } from "react";
+import { useEffect, useState } from "react";
 import { TapePlayer, type TapeProps } from "./components/TapePlayer";
 import { sceneText, type Scene } from "../convex/lib/lines";
 import { samples, sampleScene } from "./samples";
 import { teddyCrops } from "./labCrops";
+import { MouthMarker } from "./MouthMarker";
+import { positionMouth } from "./upload";
 import "./TapeLab.css";
 
 type Tape = TapeProps["tapeNumber"];
@@ -33,38 +35,6 @@ function Masthead() {
         </g>
       </svg>
     </header>
-  );
-}
-
-const moves: Record<string, [number, number]> = {
-  ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0],
-};
-
-function Marker({ photo, mouth, change }: {
-  photo: string; mouth: Mouth; change: (value: Mouth) => void;
-}) {
-  function place(x: number, y: number) {
-    const round = (v: number) => Math.round(Math.max(0, Math.min(1, v)) * 1000) / 1000;
-    change({ ...mouth, x: round(x), y: round(y) });
-  }
-  function drag(event: PointerEvent<HTMLButtonElement>) {
-    const box = event.currentTarget.getBoundingClientRect();
-    place((event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height);
-  }
-  return (
-    <button type="button" className="marker" aria-label="Move mouth with arrow keys or drag"
-      onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); drag(e); }}
-      onPointerMove={e => { if (e.currentTarget.hasPointerCapture(e.pointerId)) drag(e); }}
-      onKeyDown={e => {
-        const move = moves[e.key];
-        if (!move) return;
-        e.preventDefault();
-        const step = e.shiftKey ? 0.01 : 0.001;
-        place(mouth.x + step * move[0], mouth.y + step * move[1]);
-      }}>
-      <img src={photo} draggable={false} alt="" />
-      <span style={{ left: pct(mouth.x), top: pct(mouth.y), width: pct(mouth.width) }} />
-    </button>
   );
 }
 
@@ -156,7 +126,7 @@ export default function TapeLab() {
     setEdits(all => all.map((e, i) => i === selected ? { ...e, ...changes } : e));
   }
   function setMouth(value: Mouth) {
-    update({ mouth: value });
+    update({ mouth: positionMouth(value) });
   }
 
   return (
@@ -193,7 +163,7 @@ export default function TapeLab() {
             <button className="reset" type="button" onClick={() => setMouth(sample.mouth)}>Reset</button>
           </div>
           <p>Drag the marker or use the arrow keys.</p>
-          <Marker photo={photo} mouth={mouth} change={setMouth} />
+          <MouthMarker photo={photo} mouth={mouth} change={setMouth} />
           <output className="coords">X {pct(mouth.x)} &nbsp; Y {pct(mouth.y)}</output>
           <label className="row width-label" htmlFor="width">Mouth width <span>{pct(mouth.width)}</span></label>
           <input id="width" type="range" min="1" max="25" step="0.1"

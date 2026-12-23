@@ -2,7 +2,7 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx } from "./_generated/server";
-import { lineFor, tapeScene } from "./lib/lines";
+import { lineFor, tapeScene, type EvidenceLine } from "./lib/lines";
 import { applyAction, applyDue, proofExpiresAt, storySchedule, type StoryCase } from "./lib/story";
 import { tapeNumber } from "./schema";
 import { day } from "./usage";
@@ -26,7 +26,7 @@ async function cancelPending(ctx: MutationCtx, jobs: Job[]) {
 
 // Persist one engine step and its ordered events in the same transaction.
 // Sequence also breaks ties when multiple events land in the same millisecond.
-export async function saveStep(ctx: MutationCtx, row: Case, step: ReturnType<typeof applyAction>) {
+export async function saveStep(ctx: MutationCtx, row: Case, step: ReturnType<typeof applyAction>, proof?: EvidenceLine) {
   if (step.state === row.story && !step.events.length) return;
   let { eventCount, checkJobs } = row;
   const occurrences = { ...row.occurrences };
@@ -39,12 +39,19 @@ export async function saveStep(ctx: MutationCtx, row: Case, step: ReturnType<typ
       await ctx.db.insert("tapes", { caseId: row._id, number, eventId });
     } else {
       const occurrence = occurrences[kind] ?? 0;
-      const line = lineFor(kind, step.state, row.lineSeed, occurrence);
+      // A check may produce two events, e.g. a rejection and an honour offer.
+      // Only the verdict itself carries the observation or recording label.
+      const detail = kind === "failed" ? { unavailable: true } :
+        kind === "joined" || kind === "honourOffered" ? undefined : proof;
+      const line = lineFor(kind, step.state, row.lineSeed, occurrence, detail);
       occurrences[kind] = occurrence + 1;
-      await ctx.db.insert("events", { ...event, kind, ...line });
+      await ctx.db.insert("events", { ...event, kind, ...line, ...(detail?.recorded && kind !== "failed" ? { recorded: true } : {}) });
     }
   }
   if (row.story.pendingProof?.id !== step.state.pendingProof?.id) {
+    if (row.story.pendingProof && step.events.includes("failed")) {
+      await removeProof(ctx, row._id, row.story.pendingProof.id, true);
+    }
     await cancelPending(ctx, checkJobs);
     checkJobs = [];
   }
@@ -95,10 +102,10 @@ async function removePhoto(ctx: MutationCtx, photo: Doc<"proofPhotos">) {
   await ctx.db.delete(photo._id);
 }
 
-export async function removeProof(ctx: MutationCtx, id: Id<"cases">, checkId: string, refused = false) {
+export async function removeProof(ctx: MutationCtx, id: Id<"cases">, checkId: string, immediate = false) {
   const photo = await ctx.db.query("proofPhotos").withIndex("by_case",
     q => q.eq("caseId", id).eq("checkId", checkId)).unique();
-  if (photo && (refused || Date.now() >= photo.deleteAt)) await removePhoto(ctx, photo);
+  if (photo && (immediate || Date.now() >= photo.deleteAt)) await removePhoto(ctx, photo);
 }
 
 export const deleteProof = internalMutation({

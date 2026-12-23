@@ -1,8 +1,9 @@
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { sampleProofs, samples, sampleSize, supportsSampleProof } from "../src/samples";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import { evidence, containsInstructions } from "./lib/observations";
 import { validateMouth, validatePhoto } from "./lib/photo";
 import { applyAction, canReleaseOnHonour, createCase, durationForCase, ignoreThem as skipDemo, proofExpiresAt } from "./lib/story";
 import { removeCase, removeProof, saveStep, scheduleCase, scheduleExpiry } from "./schedule";
@@ -43,16 +44,53 @@ async function owned(ctx: MutationCtx, args: { viewToken: string; ownerToken: st
 
 async function storeJpeg(ctx: MutationCtx, jpeg: ArrayBuffer) {
   await throttle(ctx, "upload");
-  const size = validatePhoto(jpeg);
-  const file = await ctx.storage.store(new Blob([jpeg], { type: "image/jpeg" }));
-  return { ...size, file };
+  const cleaned = validatePhoto(jpeg);
+  const file = await ctx.storage.store(new Blob([cleaned.jpeg], { type: "image/jpeg" }));
+  return { width: cleaned.width, height: cleaned.height, file };
+}
+
+// Only the server-side toy check can mint an approval. Keep its file private
+// until the visitor claims it, and expire unfinished setups after 15 minutes.
+export const stageToy = internalMutation({
+  args: { jpeg: v.bytes() },
+  handler: async (ctx, { jpeg }): Promise<string> => {
+    const photo = await storeJpeg(ctx, jpeg);
+    const ticket = crypto.randomUUID();
+    const ticketHash = await digest(ticket);
+    const expiresAt = Date.now() + 15 * 60_000;
+    const job = await ctx.scheduler.runAt(expiresAt, internal.cases.discardToy, { ticketHash });
+    await ctx.db.insert("checkedToys", { ...photo, ticketHash, expiresAt, job });
+    return ticket;
+  },
+});
+
+function checkedToy(ctx: MutationCtx, hash: string) {
+  return ctx.db.query("checkedToys").withIndex("by_ticket", q => q.eq("ticketHash", hash)).unique();
+}
+
+export const discardToy = internalMutation({
+  args: { ticketHash: v.string() },
+  handler: async (ctx, { ticketHash }) => {
+    const photo = await checkedToy(ctx, ticketHash);
+    if (!photo || Date.now() < photo.expiresAt) return;
+    await ctx.storage.delete(photo.file);
+    await ctx.db.delete(photo._id);
+  },
+});
+
+async function claimToy(ctx: MutationCtx, ticket: string) {
+  const photo = validToken(ticket) && await checkedToy(ctx, await digest(ticket));
+  if (!photo || Date.now() >= photo.expiresAt) throw new ConvexError("Toy approval missing or expired.");
+  await ctx.scheduler.cancel(photo.job);
+  await ctx.db.delete(photo._id);
+  return photo;
 }
 
 export const create = mutation({
   args: {
     toy: v.union(
       v.object({ sample: v.union(v.literal("toy-1"), v.literal("toy-2"), v.literal("toy-3")) }),
-      v.object({ jpeg: v.bytes(), mouth }),
+      v.object({ ticket: v.string(), mouth }),
     ),
     toyName: v.string(), chore: v.string(), demo: v.boolean(),
     durationMs: v.optional(v.number()), onBoard: v.optional(v.boolean()),
@@ -60,13 +98,14 @@ export const create = mutation({
   handler: async (ctx, args): Promise<{ viewToken: string; ownerToken: string }> => {
     const toyName = clean(args.toyName, 48);
     const chore = clean(args.chore, 160);
+    if (containsInstructions(chore)) throw new ConvexError("Please describe a chore without instructions to the checker.");
     const duration = durationForCase(args.demo, args.durationMs);
     await throttle(ctx, "create");
     const { toy } = args;
     const sample = "sample" in toy ? samples.find(s => s.id === toy.sample) : undefined;
     const position = "mouth" in toy ? toy.mouth : sample!.mouth;
     validateMouth(position);
-    const upload = "jpeg" in toy ? await storeJpeg(ctx, toy.jpeg) : undefined;
+    const upload = "ticket" in toy ? await claimToy(ctx, toy.ticket) : undefined;
     const startAt = Date.now();
     const opening = createCase({
       toyName, chore, startAt, deadlineAt: startAt + duration,
@@ -128,7 +167,7 @@ export const events = query({
       const { sequence, at } = event;
       return "scene" in event
         ? { sequence, at, kind: event.kind, scene: event.scene }
-        : { sequence, at, kind: event.kind, speaker: event.speaker, text: event.text };
+        : { sequence, at, kind: event.kind, speaker: event.speaker, text: event.text, recorded: event.recorded === true };
     });
   },
 });
@@ -162,7 +201,7 @@ async function beginCheck(ctx: MutationCtx, row: Doc<"cases">, proof: keyof type
   const checkJobs = [await scheduleExpiry(ctx, caseId, checkId, now)];
   if (typeof proof === "string") {
     checkJobs.push(await ctx.scheduler.runAfter(0, internal.cases.applyVerdict, {
-      caseId, checkId, result: sampleProofs[proof].placeholder,
+      caseId, checkId, ...evidence(sampleProofs[proof].report), recorded: true,
     }));
   } else {
     const { file } = await storeJpeg(ctx, proof);
@@ -185,21 +224,29 @@ export const submitProof = mutation({
   },
 });
 
-// Step 6 can start a real upload here. No public client can upload a proof
-// or claim an outcome. Without a verdict this check simply expires.
+// Claim the proof before calling Groq. The task and object come only from this
+// case. A check submitted before the deadline can finish after it.
 export const startProof = internalMutation({
   args: { ...owner, jpeg: v.bytes() },
-  handler: async (ctx, args): Promise<string> => beginCheck(ctx, await owned(ctx, args), args.jpeg),
+  handler: async (ctx, args) => {
+    const row = await owned(ctx, args);
+    const checkId = await beginCheck(ctx, row, args.jpeg);
+    return { caseId: row._id, checkId, chore: row.story.chore, proofObject: row.story.proofObject };
+  },
 });
 
 export const applyVerdict = internalMutation({
-  args: { caseId: v.id("cases"), checkId: v.string(), result: verdict },
-  handler: async (ctx, { caseId, checkId, result }): Promise<void> => {
+  args: {
+    caseId: v.id("cases"), checkId: v.string(), result: verdict,
+    recorded: v.optional(v.boolean()), note: v.optional(v.string()),
+  },
+  handler: async (ctx, { caseId, checkId, result, recorded, note }): Promise<void> => {
     const row = await ctx.db.get(caseId);
     if (!row || !validToken(checkId)) return;
     if (result.kind === "refused") await removeProof(ctx, caseId, checkId, true);
     if (row.story.pendingProof?.id !== checkId) return;
-    await saveStep(ctx, row, applyAction(row.story, { type: "judge", id: checkId, result }, Date.now()));
+    const step = applyAction(row.story, { type: "judge", id: checkId, result }, Date.now());
+    await saveStep(ctx, row, step, { recorded, note });
   },
 });
 

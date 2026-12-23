@@ -1,3 +1,4 @@
+import { asleep } from "../convex/lib/lines";
 import type { FunctionReturnType } from "convex/server";
 import type { api } from "../convex/_generated/api";
 
@@ -37,9 +38,9 @@ export function forget(view: string) {
   } catch { /* A read-only visitor may have blocked storage. */ }
 }
 
-export function messageFor(error: unknown) {
+export function messageFor(error: unknown, photoCheck = false) {
   const message = error instanceof Error ? error.message : "";
-  if (message.includes("Too many requests")) return "That was a lot of requests. Try again next minute.";
+  if (message.includes("Too many requests")) return photoCheck ? asleep : "That was a lot of requests. Try again next minute.";
   if (message.includes("invalid owner")) return "This case has ended or you no longer have the owner's key.";
   return "That didn’t go through. Check your connection and try again.";
 }

@@ -7,7 +7,10 @@ const teddy = fixture("toy-2");
 
 it("reads dimensions from real JPEGs without trusting a filename or client fields", () => {
   for (const name of ["toy-1", "toy-2", "toy-3", "proof-messy", "proof-no-spoon", "proof-clean"]) {
-    expect(validatePhoto(fixture(name).buffer)).toEqual({ width: 1280, height: 720 });
+    const original = fixture(name);
+    const { width, height, jpeg } = validatePhoto(original.buffer);
+    expect({ width, height }).toEqual({ width: 1280, height: 720 });
+    expect(Buffer.from(jpeg).equals(original)).toBe(true);
   }
 });
 
@@ -22,15 +25,42 @@ it("rejects unrelated bytes, truncated scans, trailing payloads and excessive si
   }
 });
 
-it("does not accept metadata segments or an out-of-bounds length", () => {
-  for (const marker of [0xe1, 0xe2, 0xed, 0xfe]) {
-    const image = teddy.slice();
-    image[3] = marker;
-    expect(() => validatePhoto(image.buffer)).toThrow();
+function segment(marker: number, text: string) {
+  const body = new TextEncoder().encode(text);
+  const length = body.length + 2;
+  return Uint8Array.of(0xff, marker, length >> 8, length & 255, ...body);
+}
+
+it("removes GPS, XMP, Photoshop and comments before, between and after image segments", () => {
+  const location = "GPSLatitude=12.3456 GPSLongitude=78.9012";
+  const frame = teddy.findIndex((b, i) => b === 0xff && teddy[i + 1] === 0xc0);
+  expect(frame).toBeGreaterThan(0);
+  const upload = new Uint8Array(Buffer.concat([
+    teddy.subarray(0, 2),
+    segment(0xe1, "Exif\0\0" + location),
+    segment(0xe1, "http://ns.adobe.com/xap/1.0/\0" + location),
+    teddy.subarray(2, frame),
+    segment(0xed, "Photoshop 3.0\0" + location),
+    teddy.subarray(frame, -2),
+    segment(0xfe, location),
+    teddy.subarray(-2),
+  ]));
+  const { width, height, jpeg } = validatePhoto(upload.buffer);
+  expect({ width, height }).toEqual({ width: 1280, height: 720 });
+  expect(Buffer.from(jpeg).includes(location)).toBe(false);
+  expect(Buffer.from(jpeg).equals(teddy)).toBe(true);
+  expect(Buffer.from(upload).includes(location)).toBe(true);
+});
+
+it("rejects corrupt lengths even in segments that would be stripped", () => {
+  for (const marker of [0xe1, 0xed, 0xfe]) {
+    for (const length of [0, 1, 400]) {
+      const image = new Uint8Array(Buffer.concat([
+        teddy.subarray(0, -2), Uint8Array.of(0xff, marker, length >> 8, length & 255), teddy.subarray(-2),
+      ]));
+      expect(() => validatePhoto(image.buffer)).toThrow();
+    }
   }
-  const broken = teddy.slice();
-  broken[5] = 1;
-  expect(() => validatePhoto(broken.buffer)).toThrow();
 });
 
 it("allows the browser's single-part colour profile but rejects a mismatched segment size", () => {
@@ -40,8 +70,11 @@ it("allows the browser's single-part colour profile but rejects a mismatched seg
   image.set(new TextEncoder().encode("ICC_PROFILE\0\x01\x01"), 6);
   image.set([0, 0, 0, 128], 20);
   image.set(new TextEncoder().encode("acsp"), 56);
+  image.set(new TextEncoder().encode("GPSLatitude=12.3456"), 88);
   image.set(teddy.subarray(2), 148);
-  expect(validatePhoto(image.buffer)).toEqual({ width: 1280, height: 720 });
+  const { width, height, jpeg } = validatePhoto(image.buffer);
+  expect({ width, height }).toEqual({ width: 1280, height: 720 });
+  expect(Buffer.from(jpeg).equals(teddy)).toBe(true);
   image[23] = 129;
   expect(() => validatePhoto(image.buffer)).toThrow();
 });

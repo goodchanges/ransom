@@ -9,9 +9,9 @@ function invalid(): never {
   throw new Error("Upload a re-encoded JPEG up to 1280 pixels per side and 1 MiB.");
 }
 
-// Inspect the JPEG container, not the pixels. Only ordinary 8-bit baseline
-// and progressive images without EXIF, XMP, or comments are accepted.
-export function validatePhoto(bytes: ArrayBuffer): { width: number; height: number } {
+// Validate the container of an 8-bit baseline or progressive JPEG. Strip
+// metadata by segment length so compressed pixels are preserved verbatim.
+export function validatePhoto(bytes: ArrayBuffer): { width: number; height: number; jpeg: ArrayBuffer } {
   const data = new DataView(bytes);
   const size = data.byteLength;
   if (size < 4 || size > 1024 * 1024 || data.getUint16(0) !== 0xffd8) invalid();
@@ -20,15 +20,22 @@ export function validatePhoto(bytes: ArrayBuffer): { width: number; height: numb
   let quantization = false;
   let huffman = false;
   let scanned = false;
+  let cleaned: Uint8Array<ArrayBuffer> | undefined;
+  let kept = 0;
+  let keepFrom = 0;
   let pos = 2;
   while (pos < size) {
+    const start = pos;
     if (data.getUint8(pos++) !== 0xff) invalid();
     while (pos < size && data.getUint8(pos) === 0xff) pos++;
     if (pos >= size) invalid();
     const marker = data.getUint8(pos++);
+    const metadata = marker === 0xfe || (marker >= 0xe1 && marker <= 0xef);
     if (marker === 0xd9) {
       if (!photo || !scanned || pos !== size) invalid();
-      return photo;
+      if (!cleaned) return { ...photo, jpeg: bytes };
+      cleaned.set(new Uint8Array(bytes, keepFrom), kept);
+      return { ...photo, jpeg: cleaned.buffer.slice(0, kept + size - keepFrom) };
     }
     if (pos + 2 > size) invalid();
     const length = data.getUint16(pos);
@@ -64,7 +71,7 @@ export function validatePhoto(bytes: ArrayBuffer): { width: number; height: numb
       scanned = true;
       continue;
     } else if (marker === 0xe0) {
-      // JFIF without an embedded thumbnail. Reject EXIF, GPS and comments.
+      // JFIF without an embedded thumbnail.
       if (length !== 16 || data.getUint32(pos + 2) !== 0x4a464946 ||
           data.getUint8(pos + 6) !== 0 || data.getUint16(pos + 14) !== 0) invalid();
     } else if (marker === 0xe2) {
@@ -75,8 +82,18 @@ export function validatePhoto(bytes: ArrayBuffer): { width: number; height: numb
       for (let i = 0; i < signature.length; i++) {
         if (data.getUint8(pos + 2 + i) !== signature.charCodeAt(i)) invalid();
       }
-    } else if (marker !== 0xdd || length !== 4) {
+    } else if (!metadata && (marker !== 0xdd || length !== 4)) {
       invalid();
+    }
+
+    if (metadata) {
+      // Even valid ICC profiles may carry private tags. Browser canvas
+      // uses sRGB, so the cleaned JPEG needs no embedded profile.
+      // Copy the preceding run only once, even with multiple consecutive tags.
+      cleaned ??= new Uint8Array(size);
+      cleaned.set(new Uint8Array(bytes, keepFrom, start - keepFrom), kept);
+      kept += start - keepFrom;
+      keepFrom = end;
     }
     pos = end;
   }

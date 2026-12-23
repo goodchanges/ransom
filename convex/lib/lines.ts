@@ -7,6 +7,7 @@ export type Line = { speaker: "Boss" | "Kevin" | "Toy"; text: string };
 export type Scene = readonly Line[];
 export type LineEvent = Exclude<StoryEvent, `tape${number}`>;
 
+export const asleep = "The gang is asleep. Try a sample toy.";
 export const SAMPLE_TAPE_SEED = 0;
 
 const sets = [
@@ -253,8 +254,10 @@ function bossTask(chore: string): string {
   return task.charAt(0).toUpperCase() + task.slice(1);
 }
 
+export type EvidenceLine = { recorded?: boolean; note?: string; unavailable?: boolean };
+
 // Pass a zero-based occurrence for repeat events that don't increment tries.
-export function lineFor(event: LineEvent, details: Details, seed: number, occurrence = details.tries ?? 0): Line {
+export function lineFor(event: LineEvent, details: Details, seed: number, occurrence = details.tries ?? 0, proof?: EvidenceLine): Line {
   if (!Number.isSafeInteger(occurrence) || occurrence < 0) throw new RangeError("Use a nonnegative occurrence.");
   const speaker = event === "warning" || event === "aside" ? "Kevin" : "Boss";
   const choices = variants[event]({
@@ -264,6 +267,10 @@ export function lineFor(event: LineEvent, details: Details, seed: number, occurr
   });
   const offset = occurrence % choices.length;
   let text = choices[(seedIndex(seed, choices.length) + offset) % choices.length]!;
+  if (proof?.unavailable && event === "failed") return { speaker: "Boss", text: asleep };
+  if (proof?.note && event !== "failed" && event !== "refused") {
+    text = `${proof.note.replace(/[.!?]+$/u, "")}. ${text}`;
+  }
   if (event === "joined") text += " Send proof to win them back.";
   if (event === "failed" || event === "refused") text += " No try used.";
   return { speaker, text: speaker === "Kevin" ? text.toLowerCase() : text };

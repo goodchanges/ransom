@@ -159,39 +159,6 @@ body {
   text-underline-offset: 3px;
 }
 .editor p { margin: 5px 0 14px; color: #4c493f; font-size: 14px; }
-.marker {
-  position: relative;
-  display: block;
-  width: fit-content;
-  margin: auto;
-  max-width: 100%;
-  border: none;
-  padding: 0;
-  cursor: crosshair;
-  touch-action: none;
-  overflow: hidden;
-}
-.marker img { display: block; max-width: 100%; max-height: 260px; }
-.marker span {
-  position: absolute;
-  translate: -50% -50%;
-  height: 3px;
-  background: var(--yellow);
-  box-shadow: 0 0 0 1.5px #171410;
-}
-.marker span::before, .marker span::after {
-  position: absolute;
-  content: "";
-  width: 7px;
-  height: 7px;
-  border: 1.5px solid #171410;
-  border-radius: 50%;
-  background: var(--yellow);
-  top: 50%;
-  translate: -50% -50%;
-}
-.marker span::before { left: 0; }
-.marker span::after { left: 100%; }
 .coords, .width-label span {
   font: 700 14px/1.4 Arial, sans-serif;
   font-variant-numeric: tabular-nums;

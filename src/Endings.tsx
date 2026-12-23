@@ -65,7 +65,7 @@ export function Freed({ data, events, owner, connected }: {
       <h1>{won ? <>You won {data.toyName} <span>back.<Underline /></span></>
         : <>{data.toyName} is <span>free.<Underline /></span></>}</h1>
       {last && !isTape(last) && <blockquote>
-        <b>The Boss</b>{data.demo && !last.kind.startsWith("honour") && <small>Recorded verdict</small>}
+        <b>The Boss</b>{last.recorded && <small>Recorded verdict</small>}
         <p>{last.text}</p>
       </blockquote>}
       {error && <p className="notice" role="alert">{error}</p>}

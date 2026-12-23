@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useMutation, useQuery } from "convex/react";
+import { useAction, useMutation, useQuery } from "convex/react";
 import { api } from "../convex/_generated/api";
+import { encodePhoto, proofPrivacy } from "./upload";
 import { loyaltyAt } from "../convex/lib/story";
 import { sampleProofs, supportsSampleProof } from "./samples";
 import { Icon, Logo, TapeLabel } from "./Art";
@@ -69,9 +70,10 @@ type Sample = typeof proofs[number][0];
 
 function Proof({ data, disabled, send, skip }: {
   skip?: () => void;
-  data: CaseData; disabled: boolean; send: (sample: Sample | "honour") => void;
+  data: CaseData; disabled: boolean; send: (sample: Sample | "honour" | File) => void;
 }) {
-  const bundled = data.demo && data.frameWidth !== undefined && supportsSampleProof(data.chore);
+  const picker = useRef<HTMLInputElement>(null);
+  const bundled = data.frameWidth !== undefined && supportsSampleProof(data.chore);
   return <section className="proof" aria-label="Proof choices">
     <div className="proof-title">
       <div>
@@ -86,7 +88,16 @@ function Proof({ data, disabled, send, skip }: {
       <button key={id} disabled={disabled} onClick={() => send(id)} aria-label={`Send proof: ${file}. ${description}.`}>
         <img src={sampleProofs[id].photo} alt="" />
         <span>{file}<Icon name="arrow" /></span>
-      </button>)}</div> : <p>Proof uploads are coming soon.</p>}
+      </button>)}</div> : <div className="real-proof">
+      <p id="proof-privacy">{proofPrivacy}</p>
+      <button className="action" disabled={disabled} aria-describedby="proof-privacy"
+        onClick={() => picker.current?.click()}><Icon name="upload" /> Choose proof photo</button>
+      <input type="file" ref={picker} hidden accept="image/*" onChange={event => {
+        const file = event.currentTarget.files?.[0];
+        event.currentTarget.value = "";
+        if (file) send(file);
+      }} />
+    </div>}
     {data.canReleaseOnHonour &&
       <button className="text-action honour" disabled={disabled} onClick={() => send("honour")}>
         I’ve done the chore. Release on honour <Icon name="arrow" />
@@ -131,6 +142,7 @@ function LiveCase({ data, events, owner, connected }: {
   data: CaseData; events: CaseEvent[]; owner: Credentials | null; connected: boolean;
 }) {
   const submit = useMutation(api.cases.submitProof);
+  const uploadProof = useAction(api.vision.checkProof);
   const honour = useMutation(api.cases.honour);
   const ignore = useMutation(api.cases.ignoreThem);
   const [skipping, setSkipping] = useState(false);
@@ -184,17 +196,25 @@ function LiveCase({ data, events, owner, connected }: {
     requestAnimationFrame(() => stage.current?.scrollIntoView({ block: "center" }));
   }
 
-  async function send(sample: Sample | "honour") {
+  async function send(sample: Sample | "honour" | File) {
     if (!owner || pending || skipping || !connected) return;
     setSending(true);
     setError("");
     try {
-      if (sample === "honour") await honour(owner);
+      if (sample instanceof File) {
+        let jpeg;
+        try { jpeg = await encodePhoto(sample); }
+        catch (cause) {
+          setError(cause instanceof Error ? cause.message : "Try another photo.");
+          return;
+        }
+        await uploadProof({ ...owner, jpeg });
+      } else if (sample === "honour") await honour(owner);
       else await submit({ ...owner, sample });
       setDismissed(verdict?.sequence ?? 0);
       setInspecting(false);
     } catch (cause) {
-      setError(messageFor(cause));
+      setError(messageFor(cause, sample instanceof File));
     } finally {
       setSending(false);
     }
@@ -241,7 +261,7 @@ function LiveCase({ data, events, owner, connected }: {
         {latest && <button className={`latest ${latest.speaker}${latest === feedback ? " rejected" : ""}`}
           aria-controls="case-chat" onClick={showChat}>
           <span>
-            <b>{latest.speaker === "Kevin" ? "Kevin" : "The Boss"}{latest === feedback && " · Try again · Recorded"}</b>
+            <b>{latest.speaker === "Kevin" ? "Kevin" : "The Boss"}{latest === feedback && (latest.recorded ? " · Try again · Recorded" : " · Try again")}</b>
             {latest.text}
           </span>
           <Icon name="chat" />
@@ -256,7 +276,7 @@ function LiveCase({ data, events, owner, connected }: {
       <div className="inbox">
         {feedback && <div className={feedback === latest ? "verdict repeated" : "verdict"} role="status" onMouseEnter={() => setInspecting(true)}
           onMouseLeave={() => setInspecting(false)} onFocus={() => setInspecting(true)} onBlur={() => setInspecting(false)}>
-          <b>Try again · Recorded verdict</b>
+          <b>Try again{feedback.recorded && " · Recorded verdict"}</b>
           <p>{feedback.text}</p>
           <button aria-label="Dismiss verdict" className="x" onClick={() => {
             setDismissed(feedback.sequence);

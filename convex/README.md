@@ -3,7 +3,7 @@
 Run `npm ci` from the project root. On a new checkout, use `npx convex dev`
 to select the development project and generate local types. Keep that process
 running for backend changes. In another PowerShell window, run `npm run dev`
-for Vite. The placeholder also renders without a configured Convex URL.
+for Vite.
 
 Use `npm run typecheck`, `npm test` and `npm run build` from the root.
 
@@ -43,13 +43,15 @@ const { viewToken, ownerToken } = await client.mutation(api.cases.create, {
 });
 ```
 
-Sample IDs are `toy-1`, `toy-2` and `toy-3`. Alternatively pass
-`toy: { jpeg, mouth: { x, y, width } }` with JPEG bytes as an ArrayBuffer.
-The server checks JPEG structure, size (1 MiB maximum), dimensions (up to
-1280 on each side) and fractional lip endpoints before storing a new file
-in the creation transaction. It accepts no existing file IDs or arbitrary
-URLs. Only samples have a preset frame width. Image content screening is
-still pending step 6. Use toy fixtures for development.
+Sample IDs are `toy-1`, `toy-2` and `toy-3`. Only samples set a frame width.
+For uploads call `vision.checkToy({ jpeg })` with a JPEG ArrayBuffer.
+The browser scales to 1280 pixels and re-encodes. The server checks the JPEG
+structure, size (1 MiB) and both dimensions and strips metadata before use.
+Groq checks the subject and suggests a name and mouth. The visitor can move
+and resize the mouth before creation. Use `toy: { ticket, mouth: { x, y, width } }`.
+Only the internal approval path can store a toy. Its random ticket is valid
+once for 15 minutes. Claiming it and creating the case are atomic. Raw bytes,
+URLs and existing file IDs are invalid for `cases.create`.
 
 Set `demo: true` for 90 seconds. For a real case use `demo: false` and
 `durationMs` from 900000 to 604800000 inclusive. Names are limited to 48
@@ -61,6 +63,8 @@ of the address and expire at the minute boundary.
 
 | Public function | Access and result |
 |---|---|
+| `vision.checkToy` | Anonymous, validated JPEG and reserved allowance. Returns a one-use approval with the proposed name and mouth, or a refusal. |
+| `vision.checkProof` | Both credentials, validated JPEG and reserved allowance. The server reads the chore and object from the case. |
 | `cases.create` | Validated inputs and request limits. Returns the credentials once. |
 | `cases.get` | `viewToken`. Story and playback fields only. Derive loyalty from the two timestamps with `loyaltyAt`. |
 | `cases.events` | `viewToken`. Latest 100 events in chronological order. Tapes have a `scene`. Other events have `speaker` and `text`. Pass the oldest sequence as `before` to read an earlier page. |
@@ -73,13 +77,46 @@ of the address and expire at the minute boundary.
 | `cases.papers` | `shareToken` only. Returns the toy name and release outcome. |
 | `cases.end` | Both credentials. Revokes access, cancels jobs and removes associated records and files. Long histories are deleted in batches. |
 
-The three sample proof IDs are `proof-messy`, `proof-no-spoon` and
-`proof-clean`. Their results in `src/samples.ts` are placeholders for a
-sample toy and a clean-desk chore. No model ran. Only internal functions
-can start a stored proof check or supply a verdict. Refused proof files
-are removed immediately. Other proofs and demo cases expire after 24 hours.
+## Groq photo checks
 
-Before a limited call, an internal caller reserves one slot with
+Use `npx convex env set GROQ_API_KEY` in the project root and enter the value
+at the prompt. It is optional and server-only. With no key, the sample game
+still works. The three proof IDs `proof-messy`, `proof-no-spoon` and `proof-clean`
+replay reports in `src/samples.ts` for a clean desk and a spoon. Only those
+events are marked as recorded.
+
+`vision.ts` sends one cleaned JPEG to Groq per check. Only toys and objects
+are allowed. People, pets, readable private documents and attempts to direct
+the checker are refused. The server treats the task as untrusted data and
+validates [strict JSON output](https://console.groq.com/docs/structured-outputs)
+again. It uses a safety flag for visible commands and blocks explicit control
+phrases. These safeguards depend on the model recognizing the image content.
+A missed detection is possible. The model supplies observations, never the
+game outcome. Only `lib/story.ts` decides. A timeout, malformed response or
+exhausted allowance costs no try. Groq requests time out after 18 seconds.
+The case also expires lost checks at 60 seconds.
+
+Before opening a picker the site discloses the Groq transfer and deletion
+schedule. The app deletes failed or refused photos immediately, abandoned
+approvals after 15 minutes, proofs within 24 hours, and demos after 24 hours.
+Other toy photos remain until the case is ended. Ending a case removes its
+files. Do not send sensitive pictures.
+
+`internal.usage.reserveVision` reserves all three limits in one transaction.
+Set each optional value with `npx convex env set NAME`. Zero or invalid
+settings turn off external checks. The daily limits reset at midnight UTC.
+
+| Setting | Default | Maximum |
+|---|---:|---:|
+| `GROQ_DAILY_LIMIT` | 60 | 99 |
+| `GROQ_MINUTE_LIMIT` | 2 | 2 per rolling 60 seconds |
+| `GROQ_VISITOR_DAILY_LIMIT` | 15 | 99, also limited by the global allowance |
+
+The visitor counter uses a daily hash of the address from Convex request
+metadata and expires at midnight UTC. Shared networks share a budget, as
+do requests without an address. A denied check spends no additional slots.
+
+Before another limited call, an internal caller reserves one slot with
 `internal.usage.reserveDaily` using a stable `service` name and `limit`.
 Proceed only on `true`. The check and increment are atomic and reset at
 midnight UTC.
@@ -92,3 +129,31 @@ runs independently. No case job sends a Telegram message.
 The six JPEGs in `public/samples/` are AI-generated toys and desk scenes.
 Each is 1280 × 720 with the original watermark visible. The source PNGs are
 kept locally in the ignored `sample-originals/` directory outside `public/`.
+
+## Development check on 23 December 2026 UTC
+
+Only the AI-generated samples above went through the live model.
+**Real phone photos have not been tested.** People, pets, private
+documents and prompt injection were tested with mocked responses.
+
+All three toy checks passed. The mouth suggestions were inaccurate on all
+three, so use the marker to correct them. The home page samples retain their
+hand-placed mouths. In Chrome at 360 × 740 the uploaded teddy played all three
+tapes in 26.4 seconds using Ignore them. A real proof upload for that case
+showed the requested mug on a messy desk and was rejected.
+
+The initial JSON mode produced two unusable checks, including string safety
+flags. The first strict run misclassified the two tidy desks and the unrelated
+robot. After clarifying what counts as an orderly space and sufficient task
+context, we ran the full set again. No model answers were manually corrected.
+
+| Proof for clean desk with spoon | First strict run, chore / spoon | Final run, chore / spoon |
+|---|---|---|
+| `proof-messy.jpg` | no / yes | no / yes |
+| `proof-no-spoon.jpg` | no / no | yes / no |
+| `proof-clean.jpg` | no / yes | yes / yes |
+| `toy-1.jpg` | yes / no | no / no |
+
+The run used 14 live photo requests including retries and the additional
+browser proof, plus one model-list request. The demo replays only the final
+three desk reports. These checks cover the development samples only.

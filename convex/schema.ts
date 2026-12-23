@@ -40,7 +40,7 @@ export default defineSchema({
   }).index("by_view", ["viewToken"]).index("by_share", ["shareToken"]).index("by_board", ["onBoard"]),
 
   events: defineTable(v.union(
-    v.object({ ...event, kind: v.union(...lineEvents.map(kind => v.literal(kind))), ...line }),
+    v.object({ ...event, kind: v.union(...lineEvents.map(kind => v.literal(kind))), ...line, recorded: v.optional(v.boolean()) }),
     v.object({
       ...event, kind: v.union(v.literal("tape1"), v.literal("tape2"), v.literal("tape3")),
       scene: v.array(v.object(line)),
@@ -50,6 +50,11 @@ export default defineSchema({
   tapes: defineTable({ caseId, number: tapeNumber, eventId: v.id("events") })
     .index("by_case", ["caseId", "number"]),
   channels: defineTable({ caseId, telegramId: v.string() }).index("by_case", ["caseId"]),
+
+  checkedToys: defineTable({
+    ticketHash: v.string(), file: v.id("_storage"), width: v.number(), height: v.number(),
+    expiresAt: v.number(), job,
+  }).index("by_ticket", ["ticketHash"]),
 
   proofPhotos: defineTable({
     caseId, checkId: v.string(), file: v.id("_storage"), deleteAt: v.number(), job,
