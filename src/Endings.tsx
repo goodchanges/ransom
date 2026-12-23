@@ -1,7 +1,9 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "../convex/_generated/api";
-import { Icon, Logo, Underline } from "./Art";
+import { tapeScene } from "../convex/lib/lines";
+import { TapePlayer } from "./components/TapePlayer";
+import { Icon, Logo, TapeLabel, Underline } from "./Art";
 import { Notice } from "./Notice";
 import { isTape, messageFor, papersPath, type CaseData, type CaseEvent, type Credentials } from "./site";
 
@@ -30,6 +32,9 @@ export function Freed({ data, events, owner, connected }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const last = events.at(-1);
+  const player = useRef<HTMLDivElement>(null);
+  const [outtake, setOuttake] = useState<{ number: 1 | 2 | 3; play: number }>();
+  const playing = outtake?.number;
   const won = data.release === "wonBack";
 
   async function issue() {
@@ -45,11 +50,16 @@ export function Freed({ data, events, owner, connected }: {
   }
 
   return <main className="freed">
-    <figure className="snap">
+    {playing && data.toyPhoto ? <div className="outtakes" ref={player} tabIndex={-1}>
+      <TapePlayer key={outtake.play} photo={data.toyPhoto} scene={tapeScene(data.lineSeed, playing)}
+        tapeNumber={playing} mouth={data.mouth} frameWidth={data.frameWidth} />
+      <TapeLabel number={playing} name={data.toyName} sample={data.frameWidth !== undefined} />
+      <button className="text-action" onClick={() => setOuttake(undefined)}>Back to photo</button>
+    </div> : <figure className="snap">
       {data.toyPhoto && <img src={data.toyPhoto} alt={data.toyName} />}
       <figcaption>{data.toyName}{data.frameWidth !== undefined && <small>AI-made sample</small>}</figcaption>
       <span className="stamp">Free</span>
-    </figure>
+    </figure>}
     <div className="release">
       <span className="tag">{won ? "Won back" : "On time"}</span>
       <h1>{won ? <>You won {data.toyName} <span>back.<Underline /></span></>
@@ -65,6 +75,14 @@ export function Freed({ data, events, owner, connected }: {
         </button>}
         <a className="text-action" href="/">Play again <Icon name="arrow" /></a>
       </div>
+      {data.toyPhoto && data.missedTapes.length > 0 && <section className="extras">
+        <h2>Kevin kept filming</h2>
+        {data.missedTapes.map(number =>
+          <button className="text-action" key={number} onClick={() => {
+            setOuttake(previous => ({ number, play: (previous?.play ?? 0) + 1 }));
+            requestAnimationFrame(() => player.current?.focus());
+          }}><Icon name="play" /> Play tape {number}</button>)}
+      </section>}
     </div>
   </main>;
 }

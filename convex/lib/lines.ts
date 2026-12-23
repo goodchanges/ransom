@@ -96,7 +96,7 @@ const variants = {
   warning: ({ name }) => [
     `hurry. ${name} just asked what time we do breakfast`,
     `might want to hurry. ${name} knows the wifi password now`,
-    `we're running out of time. i just put up a little hook for ${name}`,
+    `we're running out of time. i just put up a little coat hook for ${name}`,
     `quick. ${name} just called this place home and nobody corrected it`,
     `time's nearly up. ${name} has a usual order`,
     `hurry. the boss is practising spelling ${name} on a membership card`,
@@ -176,7 +176,7 @@ const variants = {
   joined: ({ name }) => [
     `${name} joined the gang. Membership card issued. Kevin has asked for one too.`,
     `${name} joined the gang. We laminated the membership card at the library.`,
-    `${name} joined the gang. Membership card number 001. I'm looking into this.`,
+    `${name} joined the gang. Membership card number 003. I'm looking into this.`,
     `${name} joined the gang. The membership card has a tiny photo. Kevin ordered twelve copies.`,
     `${name} joined the gang. The membership card says “Management”. I didn't approve that.`,
     `${name} joined the gang. Kevin left room on the membership card for a middle name.`,

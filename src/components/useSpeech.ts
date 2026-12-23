@@ -77,7 +77,9 @@ export function useSpeech(timeline: Timeline, position: { current: number }, ena
       timeout = window.setTimeout(fail, 2500);
       stopAt = loading ? 0 : Math.max(position.current, line.start - 1);
 
+      let started = false;
       utterance.onstart = () => {
+        started = true;
         clearTimeout(timeout);
         timeout = window.setTimeout(fail, line.end - line.start + 3500);
         latency = Math.min(100, performance.now() - requested);
@@ -90,7 +92,7 @@ export function useSpeech(timeline: Timeline, position: { current: number }, ena
       // A native voice can pause much longer than the estimated punctuation
       // gap. Wait with the mouth closed until it actually reaches the word.
       utterance.onboundary = event => {
-        if (event.name !== "word") return;
+        if (!started || event.name !== "word") return;
         const cue = speechCue(timeline, index, first.offset + event.charIndex, position.current);
         if (!cue) return;
         waitForWord = 0;
@@ -99,6 +101,8 @@ export function useSpeech(timeline: Timeline, position: { current: number }, ena
       };
       utterance.onend = () => {
         clearTimeout(timeout);
+        // Some engines report a blocked utterance as ended without playing it.
+        if (!started) return fail();
         position.current = Math.max(line.end, position.current);
         loading = false;
         index++;

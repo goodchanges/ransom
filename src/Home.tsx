@@ -47,8 +47,8 @@ export function Home({ connected }: { connected: boolean }) {
       <div className="preview">
         <div className="preview-inner">
           <TapePlayer photo={teddy.photo} mouth={teddy.mouth} frameWidth={teddy.frameWidth}
-            tapeNumber={1} scene={sampleScene(teddy, 1)} />
-          <TapeLabel number={1} name={teddy.name} sample />
+            tapeNumber={2} scene={sampleScene(teddy, 2)} />
+          <TapeLabel number={2} name={teddy.name} sample />
           <div className="burst" aria-hidden="true"><b>90</b>SEC DEMO</div>
         </div>
       </div>

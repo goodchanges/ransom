@@ -3,7 +3,7 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx } from "./_generated/server";
 import { lineFor, tapeScene } from "./lib/lines";
-import { applyAction, kevinTimes, proofExpiresAt, tapeTimes, type StoryCase } from "./lib/story";
+import { applyAction, applyDue, proofExpiresAt, storySchedule, type StoryCase } from "./lib/story";
 import { tapeNumber } from "./schema";
 import { day } from "./usage";
 
@@ -52,29 +52,35 @@ export async function saveStep(ctx: MutationCtx, row: Case, step: ReturnType<typ
 }
 
 export const tick = internalMutation({
-  args: { caseId, action: clockAction },
+  args: { caseId, action: clockAction, startAt: v.optional(v.number()) },
   handler: async (ctx, args): Promise<void> => {
     const row = await ctx.db.get(args.caseId);
-    if (!row) return;
-    const step = applyAction(row.story, args.action, Date.now());
+    if (!row || (args.startAt !== undefined && args.startAt !== row.story.startAt)) return;
+    // A delayed timer can wake after another milestone. Deliver in story
+    // order, keeping proof expiry tied to its own check ID and wall clock.
+    const step = args.action.type === "expireProof" || args.startAt === undefined
+      ? applyAction(row.story, args.action, Date.now())
+      : applyDue(row.story, Date.now());
     await saveStep(ctx, row, step);
   },
 });
 
-export async function scheduleCase(ctx: MutationCtx, caseId: Id<"cases">, state: StoryCase, demo: boolean) {
-  const tapes = tapeTimes(state);
-  const kevin = kevinTimes(state);
+// The story clock can move. The creation time of the database row cannot.
+const cleanupAt = (row: Case) => Math.floor(row._creationTime) + day;
+
+export async function scheduleCase(ctx: MutationCtx, row: Case, state: StoryCase, after = -Infinity) {
+  await cancelPending(ctx, row.jobs);
+  const caseId = row._id;
   const jobs: Job[] = [];
-  for (const tape of [1, 2, 3] as const) {
-    jobs.push(await ctx.scheduler.runAt(tapes[tape - 1]!, internal.schedule.tick,
-      { caseId, action: { type: "tape", tape } }));
+  if (state.status === "held") {
+    for (const { at, action } of storySchedule(state)) {
+      if (at <= after) continue;
+      jobs.push(await ctx.scheduler.runAt(at, internal.schedule.tick, {
+        caseId, action, startAt: state.startAt,
+      }));
+    }
   }
-  for (const type of ["aside", "warning"] as const) {
-    jobs.push(await ctx.scheduler.runAt(kevin[type], internal.schedule.tick, { caseId, action: { type } }));
-  }
-  jobs.push(await ctx.scheduler.runAt(state.deadlineAt, internal.schedule.tick,
-    { caseId, action: { type: "deadline" } }));
-  if (demo) jobs.push(await ctx.scheduler.runAt(state.startAt + day, internal.schedule.deleteDemo, { caseId }));
+  if (row.demo) jobs.push(await ctx.scheduler.runAt(cleanupAt(row), internal.schedule.deleteDemo, { caseId }));
   await ctx.db.patch(caseId, { jobs });
 }
 
@@ -134,6 +140,6 @@ export const deleteDemo = internalMutation({
   args: { caseId },
   handler: async (ctx, { caseId }): Promise<void> => {
     const row = await ctx.db.get(caseId);
-    if (row?.demo && Date.now() >= row.story.startAt + day) await removeCase(ctx, row);
+    if (row?.demo && Date.now() >= cleanupAt(row)) await removeCase(ctx, row);
   },
 });

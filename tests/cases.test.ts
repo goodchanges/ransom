@@ -57,7 +57,7 @@ it("runs a sample to an on-time release, with no further story jobs after it", a
   expect((await history())[1]).toMatchObject({ scene: sampleScene(samples[1], 1) });
   await submit("proof-clean");
   await advance(1);
-  expect(await read()).toMatchObject({ status: "freed", release: "onTime", proofExpiresAt: null });
+  expect(await read()).toMatchObject({ status: "freed", release: "onTime", proofExpiresAt: null, missedTapes: [2, 3] });
   await advance(120_000);
   expect(await kinds()).toEqual(["opening", "tape1", "accepted"]);
   await expect(submit("proof-messy")).rejects.toThrow();
@@ -108,7 +108,7 @@ it("delivers each job once at its due time, joins and can be won back", async ()
   await t.mutation(internal.schedule.tick, { caseId, action: { type: "deadline" } });
   await submit("proof-clean");
   await advance(1);
-  expect(await read()).toMatchObject({ status: "freed", release: "wonBack" });
+  expect(await read()).toMatchObject({ status: "freed", release: "wonBack", missedTapes: [] });
   expect(await kinds()).toEqual([...expected, "wonBack"]);
 });
 
@@ -283,4 +283,145 @@ it("paginates a long event history and drains it after access is revoked", async
   expect(await t.query(cases.events, view)).toEqual([]);
   await advance(1);
   expect(await t.run(ctx => ctx.db.query("events").first())).toBeNull();
+});
+
+const demoEvents = ["opening", "tape1", "aside", "tape2", "warning", "tape3", "joined"];
+
+it.each([
+  { elapsed: 8_000, seenTape: 1, target: 45_000, count: 4 },
+  { elapsed: 22_500, seenTape: 1, target: 45_000, count: 4 },
+  { elapsed: 50_000, seenTape: 2, target: 76_500, count: 6 },
+  { elapsed: 63_000, seenTape: 2, target: 76_500, count: 6 },
+  { elapsed: 83_000, seenTape: 3, target: 90_000, count: 7 },
+] as const)("skips from $elapsed ms, then runs the remaining jobs on the shifted clock", async ({
+  elapsed, seenTape, target, count,
+}) => {
+  const { t, owner, advance, kinds, read, history } = await start();
+  await advance(elapsed);
+  const before = await history();
+  await t.mutation(cases.ignoreThem, { ...owner, seenTape });
+  const after = await history();
+  // convex-test rounds successive commits within one fake millisecond up
+  // to the next transaction millisecond. The event records that exact time.
+  const now = after.at(-1)!.at;
+  expect(await read()).toMatchObject({
+    startAt: now - target, deadlineAt: now + 90_000 - target, status: seenTape === 3 ? "joined" : "held",
+  });
+  expect(await kinds()).toEqual(demoEvents.slice(0, count));
+  expect(after.slice(0, before.length)).toEqual(before);
+  for (const event of after.slice(before.length)) expect(event.at).toBe(now);
+  if (seenTape === 1) {
+    await advance(now + 17_999 - Date.now());
+    expect(await kinds()).toEqual(demoEvents.slice(0, 4));
+    await advance(1);
+    expect(await kinds()).toEqual(demoEvents.slice(0, 5));
+    await advance(13_500);
+    expect(await kinds()).toEqual(demoEvents.slice(0, 6));
+  }
+  if (seenTape < 3) {
+    await advance(now + 90_000 - target - Date.now() - 1);
+    expect((await read())?.status).toBe("held");
+    await advance(1);
+  }
+  expect((await read())?.status).toBe("joined");
+  await advance(90_000);
+  expect(await kinds()).toEqual(demoEvents);
+});
+
+it("accepts only the latest delivered tape, even with two simultaneous clicks and old jobs", async () => {
+  const { t, owner, caseId, advance, read, kinds, history, row, submit } = await start();
+  const skip = (seenTape: 1 | 2 | 3) => t.mutation(cases.ignoreThem, { ...owner, seenTape });
+  await skip(1);
+  expect(await kinds()).toEqual(["opening"]);
+  await advance(8_000);
+  await skip(2);
+  expect((await read())?.deadlineAt).toBe(row.story.deadlineAt);
+  // Runtime validation still applies to untyped clients.
+  for (const seenTape of [0, 1.5, 4]) {
+    await expect(t.mutation(cases.ignoreThem, { ...owner, seenTape: seenTape as 1 | 2 | 3 })).rejects.toThrow();
+  }
+  await Promise.all([skip(1), skip(1)]);
+  expect(await kinds()).toEqual(demoEvents.slice(0, 4));
+  const now = (await history()).at(-1)!.at;
+  expect((await read())?.deadlineAt).toBe(now + 45_000);
+  await t.run(async ctx => {
+    for (const id of row.jobs) {
+      const old = await ctx.db.system.get("_scheduled_functions", id);
+      if (old && old.scheduledTime > Date.now() && old.scheduledTime <= row.story.deadlineAt) {
+        expect(old.state.kind).toBe("canceled");
+      }
+    }
+    const pending = (await ctx.db.get(caseId))!.jobs;
+    const due = await Promise.all(pending.map(async id => {
+      const job = await ctx.db.system.get("_scheduled_functions", id);
+      expect(job?.state.kind).toBe("pending");
+      return job!.scheduledTime;
+    }));
+    expect(due.sort((a, b) => a - b)).toEqual([now + 18_000, now + 31_500, now + 45_000, row.story.startAt + day]);
+  });
+  await skip(2);
+  await skip(1);
+  await skip(2);
+  expect((await read())?.deadlineAt).toBe((await history()).at(-1)!.at + 13_500);
+  for (const action of [
+    { type: "aside" }, { type: "tape", tape: 2 }, { type: "warning" },
+    { type: "tape", tape: 3 }, { type: "deadline" },
+  ] as const) {
+    await t.mutation(internal.schedule.tick, { caseId, action, startAt: row.story.startAt });
+    await t.mutation(internal.schedule.tick, { caseId, action });
+  }
+  expect(await kinds()).toEqual(demoEvents.slice(0, 6));
+  await skip(3);
+  const joined = await read();
+  expect(joined).toMatchObject({ status: "joined", deadlineAt: (await history()).at(-1)!.at });
+  await advance(1);
+  await skip(3);
+  expect(await read()).toEqual(joined);
+  expect(await kinds()).toEqual(demoEvents);
+  await submit("proof-clean");
+  await advance(90_000);
+  expect(await read()).toMatchObject({ status: "freed", release: "wonBack", missedTapes: [] });
+  expect(await kinds()).toEqual([...demoEvents, "wonBack"]);
+});
+
+it("leaves the clock and proof unchanged during a check and after a release", async () => {
+  const { t, owner, pending, judge, advance, read, kinds } = await start();
+  await advance(8_000);
+  const id = await pending();
+  const checking = await read();
+  await t.mutation(cases.ignoreThem, { ...owner, seenTape: 1 });
+  expect(await read()).toEqual(checking);
+  await judge(id);
+  const freed = await read();
+  expect(freed?.status).toBe("freed");
+  await t.mutation(cases.ignoreThem, { ...owner, seenTape: 1 });
+  await advance(90_000);
+  expect(await read()).toEqual(freed);
+  expect(await kinds()).toEqual(["opening", "tape1", "accepted"]);
+});
+
+it("cannot skip a non-demo case, even with a sample toy", async () => {
+  const { t, owner, advance, read, kinds } = await start(sample.toy, false);
+  await advance(8_000);
+  const before = await read();
+  await t.mutation(cases.ignoreThem, { ...owner, seenTape: 1 });
+  expect(await read()).toEqual(before);
+  expect(await kinds()).toEqual(["opening", "tape1"]);
+});
+
+it("keeps demo file cleanup anchored to creation across all three skips", async () => {
+  const { t, owner, caseId, row, advance, read, kinds } = await start(uploaded);
+  for (const seenTape of [1, 2, 3] as const) {
+    await advance(8_000);
+    await t.mutation(cases.ignoreThem, { ...owner, seenTape });
+  }
+  await advance(row.story.startAt + day - Date.now() - 1);
+  await t.mutation(internal.schedule.deleteDemo, { caseId });
+  expect(await kinds()).toEqual(demoEvents);
+  expect((await read())?.status).toBe("joined");
+  expect(await t.run(ctx => ctx.db.system.query("_storage").first())).toBeTruthy();
+  await advance(1);
+  expect(await read()).toBeNull();
+  expect(await kinds()).toEqual([]);
+  expect(await t.run(ctx => ctx.db.system.query("_storage").first())).toBeNull();
 });

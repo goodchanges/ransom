@@ -160,3 +160,13 @@ describe("tape scenes", () => {
     expect(() => tapeScene(1.1, 3)).toThrow(RangeError);
   });
 });
+
+it("leaves 001 and 002 for the kidnappers and puts the toy's coat on the hook", () => {
+  const seeds = [0, 1, 2, 3, 4, 5];
+  const cards = seeds.map(seed => lineFor("joined", details, seed).text).join(" ");
+  expect(cards).toContain("Membership card number 003");
+  expect(cards).not.toContain("Membership card number 001");
+  const warnings = seeds.map(seed => lineFor("warning", details, seed).text).join(" ");
+  expect(warnings).toContain("a little coat hook for");
+  expect(warnings).not.toContain("a little hook for");
+});

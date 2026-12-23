@@ -67,6 +67,7 @@ of the address and expire at the minute boundary.
 | `cases.board` | Public. Up to 50 opted-in toys with name, status and timestamps only. |
 | `cases.setBoard` | Both credentials and `onBoard`. |
 | `cases.submitProof` | Both credentials and one bundled `sample`. One pending check at a time. |
+| `cases.ignoreThem` | Both credentials and `seenTape` (1–3). Only advances a held demo with that latest tape and no active proof check. Replaces future timers while retaining cleanup at creation plus 24 hours. |
 | `cases.honour` | Both credentials. The story engine decides eligibility. |
 | `cases.sharePapers` | Both credentials on a freed case. Issues a separate share credential on first use. |
 | `cases.papers` | `shareToken` only. Returns the toy name and release outcome. |

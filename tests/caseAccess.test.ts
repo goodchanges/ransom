@@ -44,6 +44,7 @@ it.each(["missing", "another case's"])("rejects %s owner credentials on every ca
     await vi.advanceTimersByTimeAsync(1);
     await t.finishInProgressScheduledFunctions();
   }
+  await expect(t.mutation(cases.ignoreThem, { ...outsider, seenTape: 1 })).rejects.toThrow();
   await expect(t.mutation(cases.honour, outsider)).rejects.toThrow();
   expect(await t.query(cases.get, view)).toMatchObject({ status: "held", tries: 2 });
   await t.mutation(cases.honour, owner);

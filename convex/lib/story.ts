@@ -182,7 +182,45 @@ export function applyAction(previous: StoryCase, action: StoryAction, now: numbe
   return { state, events };
 }
 
-// Demo timing is fixed. Real deadlines are relative to server time.
+// Both the scheduler and a demo skip walk the same ordered milestones.
+export function storySchedule(state: Timing) {
+  const [one, two, three] = tapeTimes(state);
+  const { aside, warning } = kevinTimes(state);
+  return [
+    { at: one, action: { type: "tape", tape: 1 } },
+    { at: aside, action: { type: "aside" } },
+    { at: two, action: { type: "tape", tape: 2 } },
+    { at: warning, action: { type: "warning" } },
+    { at: three, action: { type: "tape", tape: 3 } },
+    { at: state.deadlineAt, action: { type: "deadline" } },
+  ] as const;
+}
+
+export function applyDue(state: StoryCase, now: number): Step {
+  const events: StoryEvent[] = [];
+  for (const { at, action } of storySchedule(state)) {
+    if (at > now) break;
+    const step = applyAction(state, action, now);
+    events.push(...step.events);
+    state = step.state;
+  }
+  return { state, events };
+}
+
+export function ignoreThem(state: StoryCase, demo: boolean, seenTape: Tape, now: number): Step {
+  if (!demo || state.status !== "held" || state.lastTape !== seenTape || now < state.startAt ||
+      (state.pendingProof && now < proofExpiresAt(state.pendingProof.submittedAt))) {
+    return { state, events: [] };
+  }
+  // A delayed job may already be due. Catch up without extending the case.
+  const target = seenTape === 3 ? state.deadlineAt : tapeTimes(state)[seenTape];
+  const skip = Math.max(0, target - now);
+  return applyDue({
+    ...state, startAt: state.startAt - skip, deadlineAt: state.deadlineAt - skip,
+  }, now);
+}
+
+// Demo duration is fixed. Real deadlines are relative to server time.
 export function durationForCase(demo: boolean, durationMs?: number): number {
   if (demo && (durationMs === undefined || durationMs === 90_000)) return 90_000;
   if (!demo && durationMs !== undefined && Number.isSafeInteger(durationMs)

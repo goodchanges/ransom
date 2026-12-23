@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  applyAction, canReleaseOnHonour, createCase, loyaltyAt, tapeTimes, kevinTimes, proofExpiresAt,
+  applyAction, canReleaseOnHonour, ignoreThem, createCase, loyaltyAt, tapeTimes, kevinTimes, proofExpiresAt,
   type Finding, type ProofResult, type StoryAction, type StoryCase,
 } from "../convex/lib/story";
 
@@ -340,4 +340,64 @@ it("freed is final for every action, including future tapes, warnings and deadli
       expect(step.events).toEqual([]);
     }
   }
+});
+
+describe("Ignore them", () => {
+  const first = () => applyAction(fresh(), { type: "tape", tape: 1 }, startAt).state;
+  const skip = (state: StoryCase, seen: 1 | 2 | 3, offset: number) =>
+    ignoreThem(state, true, seen, startAt + offset);
+
+  it("moves the window, including loyalty, without changing duration or mutating its input", () => {
+    const original = first();
+    const second = skip(original, 1, 8_000);
+    expect(original).toMatchObject({ startAt, deadlineAt, lastTape: 1 });
+    expect(second.events).toEqual(["aside", "tape2"]);
+    expect(second.state).toMatchObject({ startAt: startAt - 37_000, deadlineAt: deadlineAt - 37_000 });
+    expect(loyaltyAt(second.state, startAt + 8000)).toBe(50);
+    const third = skip(second.state, 2, 15_000);
+    expect(third.events).toEqual(["warning", "tape3"]);
+    expect(tapeTimes(third.state)[2]).toBe(startAt + 15_000);
+    expect(loyaltyAt(third.state, startAt + 15_000)).toBe(15);
+    const joined = skip(third.state, 3, 21_000);
+    expect(joined.events).toEqual(["joined"]);
+    expect(joined.state.status).toBe("joined");
+    expect(joined.state.deadlineAt).toBe(startAt + 21_000);
+    expect(joined.state.deadlineAt - joined.state.startAt).toBe(90_000);
+    expect(loyaltyAt(joined.state, joined.state.deadlineAt)).toBe(0);
+    expect(skip(joined.state, 3, 22_000)).toEqual({ state: joined.state, events: [] });
+  });
+
+  it.each([0, 22_499, 22_500, 44_999, 45_000, 45_001])("skips at %i ms without repeating an aside or moving time forward", offset => {
+    const before = applyAction(first(), { type: "aside" }, startAt + offset);
+    const after = skip(before.state, 1, offset);
+    expect([...before.events, ...after.events]).toEqual(["aside", "tape2"]);
+    expect(after.state.deadlineAt).toBe(Math.min(deadlineAt, startAt + offset + 45_000));
+    expect(skip(after.state, 1, offset)).toEqual({ state: after.state, events: [] });
+  });
+
+  it.each([45_000, 62_999, 63_000, 76_499, 76_500])("skips from the second tape at %i ms", offset => {
+    const second = skip(first(), 1, 45_000);
+    const before = applyAction(second.state, { type: "warning" }, startAt + offset);
+    const after = skip(before.state, 2, offset);
+    expect([...before.events, ...after.events]).toEqual(["warning", "tape3"]);
+    expect(after.state.deadlineAt).toBe(startAt + offset + 13_500);
+    expect(skip(after.state, 2, offset).events).toEqual([]);
+  });
+
+  it("catches up delayed deliveries in story order and respects the real deadline", () => {
+    expect(skip(first(), 1, 78_000).events).toEqual(["aside", "tape2", "warning", "tape3"]);
+    expect(skip(first(), 1, 90_000).events).toEqual(["joined"]);
+  });
+
+  it("ignores early or mismatched requests, non-demos, in-flight checks and freed toys", () => {
+    const held = first();
+    const checking = submit(held, startAt).state;
+    const freed = judge(checking, accepted, startAt + 1).state;
+    for (const state of [fresh(), checking, freed]) {
+      expect(skip(state, 1, 500)).toEqual({ state, events: [] });
+    }
+    expect(skip(held, 1, -1)).toEqual({ state: held, events: [] });
+    expect(skip(held, 2, 500)).toEqual({ state: held, events: [] });
+    expect(ignoreThem(held, false, 1, startAt + 500)).toEqual({ state: held, events: [] });
+  });
 });

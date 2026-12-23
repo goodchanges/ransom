@@ -4,9 +4,9 @@ import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { validateMouth, validatePhoto } from "./lib/photo";
-import { applyAction, canReleaseOnHonour, createCase, durationForCase, proofExpiresAt } from "./lib/story";
+import { applyAction, canReleaseOnHonour, createCase, durationForCase, ignoreThem as skipDemo, proofExpiresAt } from "./lib/story";
 import { removeCase, removeProof, saveStep, scheduleCase, scheduleExpiry } from "./schedule";
-import { mouth } from "./schema";
+import { mouth, tapeNumber } from "./schema";
 import { day, digest, throttle } from "./usage";
 
 const view = { viewToken: v.string() };
@@ -84,8 +84,9 @@ export const create = mutation({
       lineSeed: sample?.seed ?? Math.floor(Math.random() * 2 ** 31),
       eventCount: 0, occurrences: {}, jobs: [], checkJobs: [],
     });
-    await saveStep(ctx, (await ctx.db.get(id))!, opening);
-    await scheduleCase(ctx, id, opening.state, args.demo);
+    const row = (await ctx.db.get(id))!;
+    await saveStep(ctx, row, opening);
+    await scheduleCase(ctx, row, opening.state);
     return { viewToken, ownerToken };
   },
 });
@@ -98,7 +99,12 @@ export const get = query({
     const row = await lookup(ctx, viewToken);
     if (!row) return null;
     const s = row.story;
+    // A long chat can push tapes off the first page of events.
+    const delivered = s.status === "freed" ? await ctx.db.query("tapes")
+      .withIndex("by_case", q => q.eq("caseId", row._id)).take(3) : [];
     return {
+      missedTapes: s.status === "freed"
+        ? ([1, 2, 3] as const).filter(n => !delivered.some(tape => tape.number === n)) : [],
       toyName: s.toyName, chore: s.chore, proofObject: s.proofObject, demo: row.demo,
       status: s.status, release: s.release, tries: s.tries, startAt: s.startAt, deadlineAt: s.deadlineAt,
       onBoard: row.onBoard, canReleaseOnHonour: canReleaseOnHonour(s),
@@ -194,6 +200,18 @@ export const applyVerdict = internalMutation({
     if (result.kind === "refused") await removeProof(ctx, caseId, checkId, true);
     if (row.story.pendingProof?.id !== checkId) return;
     await saveStep(ctx, row, applyAction(row.story, { type: "judge", id: checkId, result }, Date.now()));
+  },
+});
+
+export const ignoreThem = mutation({
+  args: { ...owner, seenTape: tapeNumber },
+  handler: async (ctx, args): Promise<void> => {
+    const row = await owned(ctx, args);
+    const now = Date.now();
+    const step = skipDemo(row.story, row.demo, args.seenTape, now);
+    if (step.state === row.story) return;
+    await saveStep(ctx, row, step);
+    await scheduleCase(ctx, row, step.state, now);
   },
 });
 
