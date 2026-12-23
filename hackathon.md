@@ -13,7 +13,7 @@
 - **Auth:** none
 - **AI models:** none
 - **Started:** 2026-12-23T15:01:35Z
-- **Last updated:** 2026-12-23T16:41:40Z
+- **Last updated:** 2026-12-23T16:59:36Z
 
 ## Partner evidence
 
@@ -61,3 +61,10 @@ The three tapes tell the story silently with a cold HOSTAGE sign, buttered toast
 Widened the teddy's mouth and deepened the drop. Playback waits until half the picture is visible. Both buttons are at least 44 pixels square, and speech uses an available English voice.
 All 121 tests passed. Played all nine tapes in Chrome at 1366px and 360px, checking caption clearance, the final frame and replay.
 Verified that paper props stay still with reduced motion and stay off the video.
+
+### 2026-12-23 - bbe49b0
+
+Uploaded toys fill the tape when the photo has room around the face. A tight crop becomes a tilted, white-bordered print taped to a paper wall (`src/components/tapeScene.ts`, `src/components/drawTape.ts`).
+Added landscape, portrait and left-edge crops of the teddy to the development lab without preset framing (`src/labCrops.ts`).
+Played all nine combinations in Chrome at 1366px and 360px. All 18 comparison screenshots of the original toys matched byte for byte.
+All 132 tests, type checking and the production build passed.
