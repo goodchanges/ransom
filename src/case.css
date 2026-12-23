@@ -1,0 +1,197 @@
+.case-heading, .case-heading h1, .timer, .loyalty label, .countdown, .task, .proof-title,
+.photo-strip, .photo-strip span, .chat h2, .arrived, .actions, .club-name, .club-info, .club-foot,
+.snap figcaption, .signed, .receipt dl div { display:flex; align-items:center }
+.case-heading { justify-content:space-between; gap:24px; padding:28px 0 32px }
+.case-heading h1 { font-weight:900; font-size:clamp(2rem,3vw,2.75rem); gap:18px; flex-wrap:wrap; min-width:0; letter-spacing:-.04em }
+.case-heading small,.tag { font:bold 14px/1 Arial,sans-serif; background:var(--red); color:white; text-transform:uppercase; letter-spacing:.055em; padding:7px 11px; transform:rotate(-3deg); white-space:nowrap }
+.timer { gap:26px; flex:none }
+.loyalty { width:clamp(148px,16vw,220px) }
+.loyalty label { font-size:15px; font-weight:bold; gap:6px; padding-bottom:5px }
+.loyalty .icon { fill:var(--red); color:var(--red) }
+.loyalty b { margin-left:auto; font-variant-numeric:tabular-nums }
+.loyalty progress { appearance:none; width:100%; height:13px; border:2px solid; background:var(--paper); color:var(--ink); display:block }
+.loyalty progress::-webkit-progress-bar { background:var(--paper) }
+.loyalty progress::-webkit-progress-value { background:var(--red) }
+.loyalty progress::-moz-progress-bar { background:var(--red) }
+.countdown { padding:8px 15px 7px; transform:rotate(1deg); gap:10px; font-size:30px; letter-spacing:-.045em; font-variant-numeric:tabular-nums; background:var(--yellow); box-shadow:2px 3px; font-weight:900; line-height:1.22 }
+.countdown .icon { width:1em; height:1em }
+.worktop { display:grid; grid-template-columns:55% 41%; gap:4%; align-items:start }
+.case-actions { min-width:0 }
+.stage { min-width:0 }
+.stage .film-label { padding:15px 2px }
+.waiting { display:grid; place-items:center; background:var(--ink); color:white; aspect-ratio:16/9 }
+.task { background:var(--yellow); padding:10px 14px; gap:12px; transform:rotate(-.55deg); flex-wrap:wrap; line-height:1.25; clip-path:polygon(.3% 0,99.6% 2%,100% 95%,0 100%) }
+.task b { text-transform:uppercase; letter-spacing:.055em; font-size:13px }
+.task strong { font-size:20px; letter-spacing:-.035em; overflow-wrap:anywhere }
+.task span { margin-left:auto; font-weight:bold; border-left:1px dashed; padding-left:14px }
+.proof { padding:22px 0 0 }
+.proof-title { justify-content:space-between; gap:8px }
+.proof h2,.chat h2 { font-size:clamp(23px,2vw,29px) }
+.proof-title small,.release blockquote small,.snap small { color:var(--quiet); font-size:13px; font-weight:normal; letter-spacing:normal }
+.proof p,.watching { margin-top:7px; font-size:16px }
+.photo-strip { gap:14px; margin-top:14px }
+.photo-strip button { flex:1; min-width:0; background:var(--paper); border:2px solid; padding:5px 5px 0; box-shadow:2px 3px }
+.photo-strip img { display:block; width:100%; aspect-ratio:2.2; object-fit:cover }
+.photo-strip span { padding:0 5px; min-height:36px; gap:2px; font-size:15px; font-weight:bold; letter-spacing:-.025em; justify-content:space-between }
+.photo-strip button:enabled:hover { background:var(--cyan) }
+.honour { margin-top:13px; text-decoration:underline }
+.chat { position:sticky; top:32px; padding:28px 28px 20px }
+.chat::before { background-color:#65e3e9b0; transform:rotate(4deg) }
+.chat h2 { padding:0 0 16px; gap:10px; border-bottom:2px dashed #30271165 }
+.chat h2 svg { width:1em; height:1em }
+.messages { overflow:auto; overscroll-behavior:contain; padding:21px 8px 4px; max-height:min(63vh,560px); min-height:220px; overflow-wrap:anywhere }
+.message { position:relative; margin:0 0 14px; width:92%; background:#f2ecdc; padding:13px 16px 15px }
+.message::before { content:""; position:absolute; left:-7px; top:0; border-top:14px solid #f2ecdc; border-left:8px solid transparent }
+.message strong,.verdict b,.release blockquote b { text-transform:uppercase; letter-spacing:.06em; font-size:13px }
+.message strong { display:block; margin-bottom:4px }
+.message.Kevin { margin-left:auto; background:var(--cyan) }
+.message.Kevin::before { left:auto; right:-7px; transform:scaleX(-1); border-top-color:var(--cyan) }
+.arrived { margin:0 auto 12px; min-height:44px; justify-content:center; gap:8px; font-weight:bold; font-size:15px; text-decoration:underline; text-underline-offset:4px }
+.arrived .icon { background:var(--yellow); width:26px; height:23px; padding:4px; transform:rotate(-4deg) }
+.arrived:hover { color:var(--red) }
+.verdict,.checking { margin-top:15px; border-left:5px solid var(--red); background:var(--paper); padding:11px 42px 12px 14px; position:relative; overflow-wrap:anywhere }
+.verdict b { color:var(--red) }
+.verdict p { margin-top:3px }
+.checking { font-weight:bold; border-color:var(--cyan) }
+.actions { gap:23px; flex-wrap:wrap }
+.club { padding:30px 8% 40px }
+.membership { padding:18px 24px; margin:auto; color:var(--ink); background:var(--cyan) url("/grain.svg"); box-shadow:5px 6px; border:3px solid; transform:rotate(-2deg); position:relative }
+.membership::before,.membership::after { content:""; position:absolute; height:28px; width:33%; background:#e5ce90b8 url("/grain.svg"); transform:rotate(-17deg); left:-7%; top:-3% }
+.membership::after { left:auto; top:auto; right:-6%; bottom:-3%; transform:rotate(-12deg) }
+.club-name { font-weight:1000; font-size:clamp(18px,2vw,26px); letter-spacing:-.04em; text-transform:uppercase; gap:10px; line-height:1.05; border-bottom:2px solid; padding-bottom:8px }
+.club-name img { width:1.65em }
+.club-info { gap:6%; margin:16px 0 22px }
+.portrait { width:36%; flex:none; padding:6px; background:var(--paper); transform:rotate(-3deg); box-shadow:2px 3px #1c1b1860 }
+.portrait img { display:block; width:100%; object-fit:cover; aspect-ratio:1 }
+.club-info small,.club-foot { font-size:14px; font-weight:bold }
+.club-info h2 { overflow-wrap:anywhere; margin:5px 0; font-weight:1000 }
+.barcode { width:145px; max-width:100%; height:31px; margin:15px 0 0; background:repeating-linear-gradient(90deg,var(--ink) 0 2px,transparent 2px 4px,var(--ink) 4px 5px,transparent 5px 8px,var(--ink) 8px 13px,transparent 13px 14px,var(--ink) 14px 17px,transparent 17px 20px) }
+.club-foot { justify-content:space-between; gap:6px; border-top:2px dashed; padding-top:12px }
+.club-foot b { background:var(--yellow); padding:2px 5px }
+.freed { display:grid; grid-template-columns:43% 49%; align-items:center; gap:8%; max-width:1070px; margin:clamp(80px,9vw,135px) auto }
+.snap { position:relative; transform:rotate(-5deg); background:var(--paper); padding:14px; box-shadow:1px 2px 1px #492c0626,4px 7px 15px #492c0626 }
+.snap::before { height:40px; top:-18px; transform:rotate(10deg) }
+.snap img { display:block; width:100%; aspect-ratio:1.2; object-fit:cover }
+.snap figcaption { font-weight:bold; justify-content:space-between; padding:12px 3px 0; gap:8px; overflow-wrap:anywhere }
+.snap small { white-space:nowrap }
+.stamp { display:inline-block; color:var(--red); background:var(--paper); border:.12em double; padding:.12em .25em; font-weight:1000; font-size:32px; line-height:1; letter-spacing:.035em; transform:rotate(-10deg); text-transform:uppercase }
+.snap .stamp { position:absolute; bottom:19%; right:-5%; font-size:clamp(34px,4vw,64px) }
+.tag { display:inline-block; margin-bottom:14px; background:var(--cyan); color:var(--ink); font-weight:900; font-size:17px }
+.release h1 { font-weight:900 }
+.release h1 span { position:relative; display:inline-block }
+.release blockquote { margin:36px 0 26px; padding:14px 18px; background:var(--paper); border-left:6px solid var(--yellow); font-size:18px; overflow-wrap:anywhere }
+.release blockquote small { margin-left:12px }
+.release blockquote p { margin-top:4px }
+.papers { max-width:510px; margin:50px auto 15px }
+.receipt { padding:36px 8%; text-align:center; background:var(--paper); position:relative; box-shadow:3px 6px 18px #33260721 }
+.receipt::before,.receipt::after { content:""; position:absolute; inset:-8px 0 auto; height:9px; background:linear-gradient(45deg,var(--paper) 50%,transparent 51%) 0 0/16px 16px,linear-gradient(-45deg,var(--paper) 50%,transparent 51%) 0 0/16px 16px }
+.receipt::after { inset:auto 0 -8px; transform:rotate(180deg) }
+.receipt h1 { font-weight:900; font-size:clamp(29px,4vw,44px); margin:8px auto }
+.subhead,.receipt dt { text-transform:uppercase; font-size:13px; font-weight:bold; letter-spacing:.06em }
+.receipt dl { padding:15px 0; border-block:2px dashed; margin:24px 0 }
+.receipt dl div,.signed { justify-content:space-between; margin:10px 0; gap:10px; text-align:left }
+.receipt dd { text-align:right; margin:0; font-weight:bold; max-width:63%; overflow-wrap:anywhere }
+.signed { font-weight:bold; margin-bottom:20px }
+.receipt .barcode { margin:18px auto 0; width:62%; height:40px }
+.papers .actions { margin-top:38px; justify-content:center }
+.papers input { margin-top:14px; width:100%; padding:10px; font:inherit }
+@media(max-width:1020px) {
+  .chat { padding:22px 16px 16px }
+  .photo-strip { gap:8px }
+  .photo-strip span { font-size:13px; padding:0 1px }
+  .task { gap:8px; font-size:14px }
+  .task span { padding-left:8px }
+  .task strong { font-size:18px }
+  .club { padding-inline:5% }
+  .membership { padding:16px }
+}
+@media(max-width:800px) {
+  .case-heading { display:block; padding:19px 0 }
+  .case-heading h1 { font-size:clamp(24px,7vw,35px); gap:10px }
+  .case-heading small { font-size:11px; padding:6px 8px }
+  .timer { margin-top:13px; justify-content:space-between; gap:14px }
+  .loyalty { flex:1 }
+  .loyalty label { font-size:14px; padding-bottom:4px }
+  .loyalty progress { height:11px }
+  .countdown { font-size:23px; padding:5px 12px }
+  .worktop { display:block }
+  .task { font-size:13px; padding:9px 7px; gap:6px }
+  .task strong { font-size:16px }
+  .task b { font-size:11px }
+  .task span { padding-left:6px }
+  .stage .film-label { padding:10px 2px }
+  .proof { padding:20px 0 0 }
+  .proof-title small { text-align:right; font-size:12px; max-width:42% }
+  .proof p,.watching { font-size:14px }
+  .photo-strip img { aspect-ratio:1.33 }
+  .photo-strip button { padding:3px 3px 0 }
+  .photo-strip span { font-size:12px; min-height:31px; justify-content:center }
+  .photo-strip svg { display:none }
+  .honour { font-size:14px; margin:10px 0 0 }
+  .chat { margin-top:36px; position:relative; top:auto }
+  .chat h2 { padding-bottom:12px }
+  .messages { padding-top:14px; max-height:420px }
+  .message { font-size:15px }
+  .club { padding:14px 3% 26px }
+  .membership { padding:12px; border-width:2px }
+  .club-name { font-size:16px; gap:6px }
+  .club-foot,.club-info small { font-size:11px }
+  .club-foot { padding-top:8px }
+  .club-info { font-size:13px; margin:10px 0 14px }
+  .club-info h2 { font-size:20px }
+  .club-info .barcode { height:19px; margin-top:8px }
+  .portrait { padding:4px }
+  .membership::before,.membership::after { height:18px }
+  .freed { display:flex; flex-direction:column; margin:42px auto 10px; gap:34px }
+  .snap { width:77%; padding:8px }
+  .snap img { aspect-ratio:1.42 }
+  .snap::before { height:23px; top:-9px }
+  .snap figcaption { font-size:14px; padding:8px 2px 1px }
+  .snap small { font-size:11px }
+  .release { width:100%; text-align:center }
+  .tag { font-size:14px; margin-bottom:10px }
+  .release h1 { font-size:clamp(32px,9vw,46px) }
+  .release blockquote { margin:24px auto 18px; font-size:16px; text-align:left }
+  .actions { gap:16px; justify-content:center }
+  .papers { margin-top:30px }
+  .papers .actions { gap:12px }
+  .receipt { padding:25px 6% }
+  .receipt .stamp { font-size:25px }
+  .subhead,.receipt dt { font-size:12px }
+  .action { padding:11px 12px; font-size:15px; gap:7px }
+  .actions .text-action { font-size:14px }
+}
+@media print {
+  body.game,.receipt { background:white }
+  .game .site { width:auto; padding:0 }
+  .site .site-head,.site .offline,.papers .actions,.papers input,.receipt::before,.receipt::after { display:none }
+  .papers { margin:15px auto }
+  .receipt { box-shadow:none; border:2px dashed; break-inside:avoid; print-color-adjust:exact }
+  .receipt .stamp { background:white }
+}
+@media (min-width:801px) {
+  .site:has(.live) { width:min(90%,1120px); padding:18px 0 20px }
+  .site:has(.live) .site-head { padding-bottom:13px }
+  .case-heading { padding:18px 0 24px }
+  .stage .film-label { padding:12px 2px 9px }
+  .proof { padding-top:16px }
+  .proof p { margin-top:5px }
+  .photo-strip { margin-top:10px }
+  .case-actions .photo-strip img { aspect-ratio:2.4 }
+  .worktop .chat { top:20px }
+  .worktop .chat::before { background-color:#65e3e9b0; transform:rotate(4deg) }
+}
+@media (min-width:801px) and (max-height:810px) {
+  .site:has(.live) { width:min(93%,1050px); padding:10px 0 }
+  .site:has(.live) .site-head { padding-bottom:6px }
+  .site:has(.live) .brand img { width:40px;height:38px }
+  .site:has(.live) .scraps { font-size:29px }
+  .case-heading { padding:12px 0 17px }
+  .case-heading h1 { font-size:33px }
+  .timer .countdown { font-size:25px }
+  .worktop { grid-template-columns:53% 43% }
+  .case-actions .task { padding-block:7px }
+  .case-actions .proof { padding-top:12px }
+  .proof h2 { font-size:22px }
+  .case-actions .photo-strip span { min-height:32px }
+}

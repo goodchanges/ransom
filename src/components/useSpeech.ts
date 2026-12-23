@@ -24,8 +24,12 @@ export function useSpeech(timeline: Timeline, position: { current: number }, ena
   const [failed, setFailed] = useState(false);
   const advance = useRef<((dt: number) => number) | null>(null);
   useEffect(() => {
+    if (cast || failed) return;
     try {
-      if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
+      if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) {
+        setFailed(true);
+        return;
+      }
       const synth = window.speechSynthesis;
       const voices = () => {
         try { setCast(castVoices(synth.getVoices())); }
@@ -37,10 +41,20 @@ export function useSpeech(timeline: Timeline, position: { current: number }, ena
     } catch {
       setFailed(true);
     }
-  }, []);
+  }, [cast, failed]);
 
   useEffect(() => {
-    if (!cast || failed || !enabled) return;
+    if (failed || !enabled) return;
+    if (!cast) {
+      // A remembered choice can precede the async voiceschanged event.
+      // Wait at frame zero, then fall back to silent playback if it never comes.
+      advance.current = () => position.current;
+      const timeout = window.setTimeout(() => setFailed(true), 1200);
+      return () => {
+        clearTimeout(timeout);
+        advance.current = null;
+      };
+    }
     const { lines, duration } = timeline;
     let index = lines.findIndex(line => line.end > position.current);
     let voice: SpeechSynthesisUtterance | undefined;

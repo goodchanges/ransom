@@ -1,0 +1,242 @@
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useMutation, useQuery } from "convex/react";
+import { api } from "../convex/_generated/api";
+import { loyaltyAt } from "../convex/lib/story";
+import { sampleProofs, supportsSampleProof } from "./samples";
+import { Icon, Logo, TapeLabel } from "./Art";
+import { TapePlayer } from "./components/TapePlayer";
+import { Freed, Membership } from "./Endings";
+import { Notice } from "./Notice";
+import { credentials, forget, isTape, messageFor, nextTape, tapeNumber, timeLeft,
+  type CaseData, type CaseEvent, type Credentials, type TapeEvent } from "./site";
+import { useCaseClock } from "./useCaseClock";
+import "./case.css";
+
+function Timer({ data, connected }: { data: CaseData; connected: boolean }) {
+  const now = useCaseClock(connected);
+  const loyalty = now === undefined ? undefined : loyaltyAt(data, now);
+  return <div className="timer">
+    <div className="loyalty">
+      <label htmlFor="loyalty"><Icon name="heart" /> Loyalty <b>{loyalty === undefined ? "—" : Math.round(loyalty) + "%"}</b></label>
+      <progress id="loyalty" value={loyalty} max={100} />
+    </div>
+    <div className="countdown" role="timer" aria-label="Time remaining">
+      <Icon name="clock" />{now === undefined ? "––:––" : timeLeft(data.deadlineAt, now)}
+    </div>
+  </div>;
+}
+
+function Chat({ events, replay }: { events: CaseEvent[]; replay: (tape: TapeEvent) => void }) {
+  const chat = useRef<HTMLDivElement>(null);
+  const following = useRef(true);
+  useLayoutEffect(() => {
+    if (chat.current && following.current) chat.current.scrollTop = chat.current.scrollHeight;
+  }, [events]);
+  return <section className="sheet chat" aria-label="Case messages">
+    <h2><Icon name="chat" />The kidnappers</h2>
+    <div className="messages" role="log" aria-label="Messages" ref={chat} tabIndex={0}
+      onScroll={e => {
+        const el = e.currentTarget;
+        following.current = el.scrollHeight - el.clientHeight - el.scrollTop < 24;
+      }}>
+      {!events.length && <p>Waiting for the first note…</p>}
+      {events.map(event => isTape(event)
+        ? <button key={event.sequence} className="arrived" onClick={() => replay(event)}>
+            <Icon name="play" /> Tape {tapeNumber(event)} arrived
+          </button>
+        : <div key={event.sequence} className={`message ${event.speaker}`}>
+            <strong>{event.speaker === "Kevin" ? "Kevin" : "The Boss"}</strong>
+            <p>{event.text}</p>
+          </div>)}
+    </div>
+  </section>;
+}
+
+const proofs = [
+  ["proof-messy", "Messy desk"], ["proof-no-spoon", "No spoon"], ["proof-clean", "Clean + spoon"],
+] as const;
+type Sample = typeof proofs[number][0];
+
+function Proof({ data, disabled, send }: {
+  data: CaseData; disabled: boolean; send: (sample: Sample | "honour") => void;
+}) {
+  const bundled = data.demo && data.frameWidth !== undefined && supportsSampleProof(data.chore);
+  return <section className="proof" aria-label="Proof choices">
+    <div className="proof-title">
+      <h2>{data.status === "joined" ? "Win your toy back" : "Send proof"}</h2>
+      {bundled && <small>Recorded sample verdicts</small>}
+    </div>
+    {bundled ? <>
+      <p>Choose a photo to send. <strong>{data.proofObject[0]!.toUpperCase() + data.proofObject.slice(1)} required.</strong></p>
+      <div className="photo-strip">{proofs.map(([id, label]) =>
+        <button key={id} disabled={disabled} onClick={() => send(id)} aria-label={`Send proof: ${label}`}>
+          <img src={sampleProofs[id].photo} alt="" />
+          <span>{label}<Icon name="arrow" /></span>
+        </button>)}</div>
+    </> : <p>Proof uploads are coming soon.</p>}
+    {data.canReleaseOnHonour &&
+      <button className="text-action honour" disabled={disabled} onClick={() => send("honour")}>
+        I’ve done the chore. Release on honour <Icon name="arrow" />
+      </button>}
+  </section>;
+}
+
+function CaseHeader({ owner, disabled }: { owner: Credentials | null; disabled: boolean }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const end = useMutation(api.cases.end);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function endCase() {
+    if (!owner || busy) return;
+    setBusy(true);
+    try {
+      await end(owner);
+      forget(owner.viewToken);
+      window.location.replace("/ended");
+    } catch (e) {
+      setError(messageFor(e));
+      setBusy(false);
+    }
+  }
+  return <header className="site-head">
+    <Logo />
+    {owner ? <button className="text-action" disabled={disabled || busy}
+      onClick={() => dialog.current?.showModal()}><Icon name="close" /> End case</button> : <strong>View only</strong>}
+    {owner && <dialog ref={dialog} aria-labelledby="end-title">
+      <h2 id="end-title">End this case?</h2>
+      <p>This deletes your case and photos. Any shared release papers will stop working.</p>
+      {error && <p role="alert">{error}</p>}
+      <div className="actions">
+        <button className="action danger" disabled={busy || disabled} onClick={() => void endCase()}>End case</button>
+        <button className="text-action" disabled={busy} onClick={() => dialog.current?.close()}>Keep playing</button>
+      </div>
+    </dialog>}
+  </header>;
+}
+
+function LiveCase({ data, events, owner, connected }: {
+  data: CaseData; events: CaseEvent[]; owner: Credentials | null; connected: boolean;
+}) {
+  const submit = useMutation(api.cases.submitProof);
+  const honour = useMutation(api.cases.honour);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
+  const [dismissed, setDismissed] = useState(0);
+  const [read, setRead] = useState(0);
+  const [inspecting, setInspecting] = useState(false);
+  const [replaying, setReplaying] = useState(false);
+  const [ended, setEnded] = useState(false);
+  const [recording, setRecording] = useState<{ tape: TapeEvent; seen: number; play: number }>();
+  const stage = useRef<HTMLDivElement>(null);
+  const joined = data.status === "joined";
+  const pending = sending || data.proofExpiresAt !== null;
+  const tapes = events.filter(isTape);
+  const verdict = events.filter(e => !isTape(e) && !["opening", "aside", "warning", "joined", "honourOffered"].includes(e.kind)).at(-1);
+  const feedback = verdict && !isTape(verdict) && verdict.sequence > dismissed ? verdict : null;
+  const feedbackId = feedback?.sequence ?? 0;
+  const reading = !!feedbackId && (feedbackId > read || inspecting);
+  const upcoming = nextTape(tapes, recording?.seen ?? 0, ended, reading || pending);
+
+  // A verdict remains beside the choices until dismissed or superseded.
+  // Give it a quiet reading interval before auto-playing the next tape.
+  useEffect(() => {
+    if (!feedbackId || inspecting) return;
+    let id: number;
+    function waitForReader() {
+      clearTimeout(id);
+      if (!document.hidden) id = window.setTimeout(() => setRead(feedbackId), 8000);
+    }
+    waitForReader();
+    document.addEventListener("visibilitychange", waitForReader);
+    return () => {
+      clearTimeout(id);
+      document.removeEventListener("visibilitychange", waitForReader);
+    };
+  }, [feedbackId, inspecting]);
+
+  useEffect(() => {
+    if (!upcoming || joined) return;
+    setEnded(false);
+    setRecording({ tape: upcoming, seen: upcoming.sequence, play: 0 });
+  }, [upcoming, joined]);
+
+  function replay(tape: TapeEvent) {
+    setReplaying(joined);
+    setEnded(false);
+    setRecording(previous => ({ tape, seen: Math.max(previous?.seen ?? 0, tape.sequence), play: (previous?.play ?? 0) + 1 }));
+    requestAnimationFrame(() => stage.current?.scrollIntoView({ block: "center" }));
+  }
+
+  async function send(sample: Sample | "honour") {
+    if (!owner || pending || !connected) return;
+    setSending(true);
+    setError("");
+    try {
+      if (sample === "honour") await honour(owner);
+      else await submit({ ...owner, sample });
+      setDismissed(verdict?.sequence ?? 0);
+      setInspecting(false);
+    } catch (cause) {
+      setError(messageFor(cause));
+    } finally {
+      setSending(false);
+    }
+  }
+
+  const tape = recording?.tape;
+  const card = joined && !replaying;
+  return <main className="live">
+    <div className="case-heading">
+      <h1>{data.toyName} <small>{joined ? "Joined the gang" : "Held"}</small></h1>
+      {!joined && <Timer data={data} connected={connected} />}
+    </div>
+    <div className="worktop">
+      <div className="case-actions">
+        <div ref={stage} className="stage">
+          {card ? <Membership data={data} /> : tape && data.toyPhoto ? <>
+            <TapePlayer key={`${tape.sequence}-${recording.play}`} photo={data.toyPhoto} scene={tape.scene}
+              tapeNumber={tapeNumber(tape)} mouth={data.mouth} frameWidth={data.frameWidth} onEndedChange={setEnded} />
+            <TapeLabel number={tapeNumber(tape)} name={data.toyName} sample={data.frameWidth !== undefined} />
+            {joined && <button className="text-action" onClick={() => setReplaying(false)}>Back to membership card</button>}
+          </> : <div className="waiting" role="status">{data.toyPhoto ? "Waiting for tape 1…" : "Photo unavailable."}</div>}
+        </div>
+        <div className="task"><b>The job</b> <strong>{data.chore}</strong><span>Show a {data.proofObject}</span></div>
+        {pending && <p className="checking" role="status">Checking proof…</p>}
+        {error && <p className="notice" role="alert">{error}</p>}
+        {feedback && <div className="verdict" role="status" onMouseEnter={() => setInspecting(true)}
+          onMouseLeave={() => setInspecting(false)} onFocus={() => setInspecting(true)} onBlur={() => setInspecting(false)}>
+          <b>Try again · Recorded verdict</b>
+          <p>{feedback.text}</p>
+          <button aria-label="Dismiss verdict" className="x" onClick={() => {
+            setDismissed(feedback.sequence);
+            setInspecting(false);
+          }}><Icon name="close" /></button>
+        </div>}
+        {owner ? <Proof data={data} disabled={!connected || pending} send={sample => void send(sample)} />
+          : <p className="watching">You’re watching live. Only the owner can send proof.</p>}
+      </div>
+      <Chat events={events} replay={replay} />
+    </div>
+  </main>;
+}
+
+export function CasePage({ viewToken, connected }: { viewToken: string; connected: boolean }) {
+  const data = useQuery(api.cases.get, { viewToken });
+  const events = useQuery(api.cases.events, { viewToken });
+  const owner = credentials(viewToken);
+  const seen = useRef(false);
+  useEffect(() => {
+    if (data) seen.current = true;
+    if (data === null) forget(viewToken);
+  }, [data, viewToken]);
+
+  if (data === undefined || events === undefined) return <Notice heading="Picking up the signal…" loading />;
+  if (!data) return seen.current
+    ? <Notice heading="Case ended." text="The case and its photos are gone." />
+    : <Notice heading="That case link has expired." text="The case may have ended. Demo cases last 24 hours." />;
+  return <>
+    <CaseHeader owner={owner} disabled={!connected} />
+    {data.status === "freed" ? <Freed data={data} events={events} owner={owner} connected={connected} />
+      : <LiveCase data={data} events={events} owner={owner} connected={connected} />}
+  </>;
+}

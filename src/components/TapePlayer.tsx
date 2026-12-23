@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { drawTape, filmStock } from "./drawTape";
 import type { Mouth, TapeNumber } from "./tapeScene";
 import { sceneText, type Scene } from "../../convex/lib/lines";
@@ -13,11 +13,29 @@ export type TapeProps = {
   scene: Scene;
   tapeNumber: TapeNumber;
   videoUrl?: string;
+  onEndedChange?: (ended: boolean) => void;
   /** Fraction of the photograph visible horizontally, before zoom. */
   frameWidth?: number;
 };
 
 const pad = (n: number) => String(n).padStart(2, "0");
+
+// Record only an explicit choice. A browser blocking one tape's autoplay
+// shouldn't mute the next tape. Keep the choice in memory if storage is denied.
+const soundKey = "ransom.tapeSound";
+let visitSound: boolean | undefined;
+
+function initialSound() {
+  if (visitSound !== undefined) return visitSound;
+  try { return sessionStorage.getItem(soundKey) === "on"; }
+  catch { return false; }
+}
+
+function rememberSound(enabled: boolean) {
+  visitSound = enabled;
+  try { sessionStorage.setItem(soundKey, enabled ? "on" : "off"); }
+  catch { /* The in-memory choice still survives scene changes. */ }
+}
 
 function useMotionPreference() {
   const [query] = useState(() => matchMedia("(prefers-reduced-motion: reduce)"));
@@ -31,12 +49,12 @@ function useMotionPreference() {
 }
 
 export function TapePlayer(props: TapeProps) {
-  // A new recording always starts silent at frame zero. Moving its marker
+  // A new recording starts at frame zero. Moving its marker
   // in the lab, on the other hand, updates even a paused frame in place.
   return <Recording key={JSON.stringify([props.photo, props.scene, props.tapeNumber, props.videoUrl])} {...props} />;
 }
 
-function Recording({ photo, mouth, scene, tapeNumber, videoUrl, frameWidth }: TapeProps) {
+function Recording({ photo, mouth, scene, tapeNumber, videoUrl, frameWidth, onEndedChange }: TapeProps) {
   const screen = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const video = useRef<HTMLVideoElement>(null);
@@ -48,7 +66,7 @@ function Recording({ photo, mouth, scene, tapeNumber, videoUrl, frameWidth }: Ta
   const [videoLength, setVideoLength] = useState(0);
   const [visible, setVisible] = useState(false);
   const [paused, setPaused] = useState(false);
-  const [sound, setSound] = useState(false);
+  const [sound, setSound] = useState(initialSound);
   const [date] = useState(() => new Date().toLocaleDateString("en-GB",
     { day: "2-digit", month: "short", year: "numeric" }).toUpperCase());
   const steady = useMotionPreference();
@@ -62,6 +80,10 @@ function Recording({ photo, mouth, scene, tapeNumber, videoUrl, frameWidth }: Ta
   const displayTime = ms * (displayLength / duration);
   const playing = visible && !paused && !ended && (useVideo || !!stock);
   const { canSpeak, advance } = useSpeech(timeline, position, playing && !useVideo && sound);
+
+  // A pause or an off-screen player is still holding the current tape.
+  const notifyEnded = useEffectEvent(() => onEndedChange?.(ended));
+  useEffect(() => { notifyEnded(); }, [ended]);
 
   useEffect(() => {
     const image = new Image();
@@ -93,7 +115,15 @@ function Recording({ photo, mouth, scene, tapeNumber, videoUrl, frameWidth }: Ta
     let last = performance.now();
     let frame: number;
     if (movie) {
-      movie.play().catch(() => { if (!stopped) setVideoFailed(true); });
+      movie.play().catch(error => {
+        if (stopped) return;
+        if (!movie.muted && error?.name === "NotAllowedError") {
+          movie.muted = true;
+          setSound(false);
+          return movie.play();
+        }
+        setVideoFailed(true);
+      }).catch(() => { if (!stopped) setVideoFailed(true); });
     }
     function tick(now: number) {
       if (movie) {
@@ -144,6 +174,7 @@ function Recording({ photo, mouth, scene, tapeNumber, videoUrl, frameWidth }: Ta
       seek(0);
       setPaused(false);
     }
+    rememberSound(!sound);
     setSound(!sound);
   }
 
