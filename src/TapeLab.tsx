@@ -1,6 +1,7 @@
-import { useState, type PointerEvent } from "react";
+import { useEffect, useState, type PointerEvent } from "react";
 import { TapePlayer, type TapeProps } from "./components/TapePlayer";
 import { samples, sampleScript } from "./samples";
+import { teddyCrops } from "./labCrops";
 import "./TapeLab.css";
 
 type Tape = TapeProps["tapeNumber"];
@@ -90,17 +91,52 @@ function CopySettings({ settings }: { settings: TapeProps }) {
   );
 }
 
+// These fixtures run through the same photo loader as an upload. Generate
+// them locally from the sample so there are no extra assets in production.
+function useCroppedPhotos() {
+  const [photos, setPhotos] = useState<string[]>([]);
+  useEffect(() => {
+    const image = new Image();
+    const urls: string[] = [];
+    let active = true;
+    image.onload = () => {
+      teddyCrops.forEach(({ x, y, width, height }, index) => {
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        canvas.getContext("2d")!.drawImage(image, -x, -y);
+        canvas.toBlob(blob => {
+          if (!active || !blob) return;
+          urls[index] = URL.createObjectURL(blob);
+          setPhotos([...urls]);
+        }, "image/jpeg", 0.95);
+      });
+    };
+    image.src = samples[1].photo;
+    return () => {
+      active = false;
+      urls.forEach(url => URL.revokeObjectURL(url));
+    };
+  }, []);
+  return photos;
+}
+
+const inputs = [...samples, ...teddyCrops];
+
 export default function TapeLab() {
+  const photos = useCroppedPhotos();
   const [selected, setSelected] = useState(1);
   const [tape, setTape] = useState<Tape>(1);
-  const [edits, setEdits] = useState(() => samples.map(s => ({
-    mouth: s.mouth as Mouth, scripts: tapes.map(n => sampleScript(s, n)),
+  const [edits, setEdits] = useState(() => inputs.map((s, i) => ({
+    mouth: s.mouth as Mouth, scripts: tapes.map(n => sampleScript(samples[i] ?? samples[1], n)),
   })));
-  const sample = samples[selected]!;
+  const sample = inputs[selected]!;
+  const photo = "photo" in sample ? sample.photo : photos[selected - samples.length]!;
   const edit = edits[selected]!;
   const { mouth, scripts } = edit;
   const script = scripts[tape - 1]!;
-  const settings = { photo: sample.photo, frameWidth: sample.frameWidth, mouth, script, tapeNumber: tape };
+  const settings: TapeProps = { photo, mouth, script, tapeNumber: tape };
+  if ("frameWidth" in sample) settings.frameWidth = sample.frameWidth;
 
   function update(changes: Partial<typeof edit>) {
     setEdits(all => all.map((e, i) => i === selected ? { ...e, ...changes } : e));
@@ -129,6 +165,13 @@ export default function TapeLab() {
               </button>
             ))}
           </div>
+          <fieldset className="crop-tests">
+            <legend>Upload framing</legend>
+            {teddyCrops.map(({ name }, i) => (
+              <button type="button" key={name} disabled={!photos[i]} aria-pressed={selected === samples.length + i}
+                onClick={() => setSelected(samples.length + i)}>{name}</button>
+            ))}
+          </fieldset>
         </div>
         <section className="editor" aria-label="Edit tape">
           <div className="row">
@@ -136,7 +179,7 @@ export default function TapeLab() {
             <button className="reset" type="button" onClick={() => setMouth(sample.mouth)}>Reset</button>
           </div>
           <p>Drag the marker or use the arrow keys.</p>
-          <Marker photo={sample.photo} mouth={mouth} change={setMouth} />
+          <Marker photo={photo} mouth={mouth} change={setMouth} />
           <output className="coords">X {pct(mouth.x)} &nbsp; Y {pct(mouth.y)}</output>
           <label className="row width-label" htmlFor="width">Mouth width <span>{pct(mouth.width)}</span></label>
           <input id="width" type="range" min="1" max="25" step="0.1"

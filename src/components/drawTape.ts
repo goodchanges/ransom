@@ -32,12 +32,7 @@ export function filmStock(image: HTMLImageElement, tape: TapeNumber) {
     ctx.fillRect(0, 0, photo.width, photo.height);
   }
 
-  // Out-of-focus backing for the margins of an uncalibrated upload.
-  const backing = document.createElement("canvas");
-  backing.width = 12;
-  backing.height = 7;
-  backing.getContext("2d")!.drawImage(photo, 0, 0, 12, 7);
-  return { photo, backing };
+  return photo;
 }
 
 // Work in units of one mouth width, centred on the cut. The lower jaw
@@ -85,25 +80,74 @@ function flap(ctx: CanvasRenderingContext2D, photo: HTMLCanvasElement, mouth: Mo
   ctx.restore();
 }
 
+// Draw in the print's coordinate system so the cut and the photo cannot
+// drift apart. The border, picture and corner tape share this transform.
+function mountPrint(ctx: CanvasRenderingContext2D,
+  print: NonNullable<ReturnType<typeof cameraFrame>["print"]>, tape: TapeNumber) {
+  ctx.scale(ctx.canvas.width / 800, ctx.canvas.height / 450);
+  ctx.fillStyle = { 1: "#89acb6", 2: "#f7d161", 3: "#f2b55b" }[tape];
+  ctx.fillRect(0, 0, 800, 450);
+  const { cx, cy, angle, width, height } = print;
+  ctx.translate(cx, cy);
+  ctx.rotate(angle);
+  ctx.translate(-width / 2, -height / 2);
+
+  ctx.save();
+  ctx.fillStyle = "#fffdf5";
+  ctx.shadowColor = "#321e1266";
+  ctx.shadowBlur = 8;
+  ctx.shadowOffsetX = 4;
+  ctx.shadowOffsetY = 7;
+  ctx.fillRect(-10, -10, width + 20, height + 24);
+  ctx.restore();
+}
+
+function tapeCorners(ctx: CanvasRenderingContext2D, width: number, tape: TapeNumber) {
+  for (const side of [-1, 1]) {
+    ctx.save();
+    ctx.translate(side === -1 ? 16 : width - 16, 6);
+    ctx.rotate(side * 0.5);
+    ctx.scale(0.84, 0.86);
+    ctx.fillStyle = tape === 1 ? "#ffdc39d9" : "#62dcdedb";
+    ctx.beginPath();
+    ctx.moveTo(-51, -14);
+    ctx.lineTo(50, -15);
+    ctx.lineTo(46, -5);
+    ctx.lineTo(51, 4);
+    ctx.lineTo(49, 15);
+    ctx.lineTo(-52, 14);
+    ctx.lineTo(-48, 7);
+    ctx.lineTo(-52, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#ffffff60";
+    ctx.fillRect(-47, -10, 93, 2);
+    ctx.restore();
+  }
+}
+
 export function drawTape(
-  canvas: HTMLCanvasElement, stock: ReturnType<typeof filmStock>, mouth: Mouth,
+  canvas: HTMLCanvasElement, photo: HTMLCanvasElement, mouth: Mouth,
   frameWidth: number | undefined, tape: TapeNumber, ms: number, open: number,
 ) {
-  const { photo, backing } = stock;
-  const { x, y, width, height, drop, focus, insetLeft, insetTop } =
+  const { x, y, width, height, drop, focus, print } =
     cameraFrame(photo, mouth, frameWidth, tape, ms);
   const ctx = canvas.getContext("2d")!;
   ctx.save();
-  if (insetLeft || x < 0 || y < 0 || x + width > photo.width || y + height > photo.height) {
-    ctx.drawImage(backing, 0, 0, canvas.width, canvas.height);
+  if (print) mountPrint(ctx, print, tape);
+  ctx.save();
+  if (print) {
     ctx.beginPath();
-    ctx.rect(canvas.width * insetLeft, canvas.height * insetTop, canvas.width, canvas.height);
+    ctx.rect(0, 0, print.width, print.height);
     ctx.clip();
   }
-  ctx.scale(canvas.width / width, canvas.height / height);
+  const target = print ?? canvas;
+  ctx.scale(target.width / width, target.height / height);
   ctx.translate(-x, -y);
   ctx.drawImage(photo, 0, 0);
   if (open > 0.025) flap(ctx, photo, mouth, open * drop);
+  ctx.restore();
+  if (print) tapeCorners(ctx, print.width, tape);
   ctx.restore();
   canvas.style.filter = focus > 0 ? `blur(${focus * 0.52}cqw)` : "";
 }
