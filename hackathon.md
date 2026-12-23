@@ -13,7 +13,7 @@
 - **Auth:** none
 - **AI models:** none
 - **Started:** 2026-12-23T15:01:35Z
-- **Last updated:** 2026-12-23T16:21:41Z
+- **Last updated:** 2026-12-23T16:41:40Z
 
 ## Partner evidence
 
@@ -54,3 +54,10 @@ Animated a cut-out chin from the toy photo and timed the captions to its words (
 The development lab edits all three sample toys. The production build excludes it (`src/TapeLab.tsx`, `src/samples.ts`).
 Played all nine sample tapes in Chrome at 1366px and 360px. Each finished in 7.26 to 8.42 seconds and replayed.
 Checked reduced motion, off-screen pausing, browser speech and video fallback with a local test clip. All 113 tests passed.
+
+### 2026-12-23 - 66e3ef7
+
+The three tapes tell the story silently with a cold HOSTAGE sign, buttered toast and a warm GUEST welcome (`src/components/PaperProps.tsx`, `src/components/tapeScene.ts`).
+Widened the teddy's mouth and deepened the drop. Playback waits until half the picture is visible. Both buttons are at least 44 pixels square, and speech uses an available English voice.
+All 121 tests passed. Played all nine tapes in Chrome at 1366px and 360px, checking caption clearance, the final frame and replay.
+Verified that paper props stay still with reduced motion and stay off the video.
