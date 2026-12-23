@@ -9,11 +9,11 @@
 - **Convex deployment:** unknown
 - **Components:** @photon-ai/convex
 - **Partner stack:** convex, photon
-- **Convex features:** schema, indexes, live queries, mutations, scheduled functions, file storage, HTTP actions, internal actions, React client, registered component
+- **Convex features:** schema, indexes, live queries, mutations, scheduled functions, file storage, HTTP actions, actions, internal actions, React client, registered component
 - **Auth:** Other
 - **AI models:** none
 - **Started:** 2026-12-23T15:01:35Z
-- **Last updated:** 2026-12-23T17:49:30Z
+- **Last updated:** 2026-12-23T18:16:31Z
 
 ## Partner evidence
 
@@ -82,3 +82,10 @@ The Boss and Kevin interrupt the toy in nine scenes. Convex stores each tape as 
 The toy shuts its mouth when someone else speaks and holds a silent stare before the last line. The player adds speaker labels, separate voices, Kevin's camera bump and paper pancakes (`src/components/TapePlayer.tsx`, `src/components/tapeTiming.ts`).
 The lab edits dialogue by speaker. All 36 Chrome playbacks passed at 1366px and 360px, silent and with sound. The longest took 9.79 seconds including voice startup.
 All 161 tests, type checking and the production build passed.
+
+### 2026-12-23 - 214b8c2
+
+Pick a toy to start a 90-second case. The site follows live Convex events, protects each punchline and remembers sound across tapes (`src/Home.tsx`, `src/CasePage.tsx`).
+A server clock keeps the countdown and loyalty meter in sync (`convex/clock.ts`, `src/useCaseClock.ts`). A missed deadline earns a membership card. Win the toy back, share release papers or print them (`src/Endings.tsx`).
+Chrome at 1366px and 360px passed both two-minute clock offsets, two-window updates, two rejections followed by release, and joining then winning back. The three sample verdicts are still scripted fixtures.
+All 168 tests, type checking and the production build passed. The built site was checked locally.
