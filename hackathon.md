@@ -13,7 +13,7 @@
 - **Auth:** Other
 - **AI models:** none
 - **Started:** 2026-12-23T15:01:35Z
-- **Last updated:** 2026-12-23T17:18:25Z
+- **Last updated:** 2026-12-23T17:49:30Z
 
 ## Partner evidence
 
@@ -75,3 +75,10 @@ Stored cases, event histories and opt-in board entries in Convex. Owner checks p
 Scheduled story events, proof timeouts and file cleanup. Added atomic usage reservations and request limits (`convex/schedule.ts`, `convex/usage.ts`).
 A private 90-second demo on Convex development reached joined at 90.006 seconds with all seven events in order. Also verified an uploaded toy and an on-time sample release. Removed the test cases.
 Proof outcomes are temporary desk-photo fixtures. No AI ran. All 158 tests, type checking and the production build passed.
+
+### 2026-12-23 - 3afff9a
+
+The Boss and Kevin interrupt the toy in nine scenes. Convex stores each tape as ordered dialogue from the same seeded set throughout a case (`convex/lib/lines.ts`, `convex/schedule.ts`). The updated schema passed on development.
+The toy shuts its mouth when someone else speaks and holds a silent stare before the last line. The player adds speaker labels, separate voices, Kevin's camera bump and paper pancakes (`src/components/TapePlayer.tsx`, `src/components/tapeTiming.ts`).
+The lab edits dialogue by speaker. All 36 Chrome playbacks passed at 1366px and 360px, silent and with sound. The longest took 9.79 seconds including voice startup.
+All 161 tests, type checking and the production build passed.
