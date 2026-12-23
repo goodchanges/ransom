@@ -9,15 +9,15 @@
 - **Convex deployment:** unknown
 - **Components:** @photon-ai/convex
 - **Partner stack:** convex, photon
-- **Convex features:** React client and provider, HTTP actions, internal actions, scheduled functions, file storage, registered component
-- **Auth:** none
+- **Convex features:** schema, indexes, live queries, mutations, scheduled functions, file storage, HTTP actions, internal actions, React client, registered component
+- **Auth:** Other
 - **AI models:** none
 - **Started:** 2026-12-23T15:01:35Z
-- **Last updated:** 2026-12-23T16:59:36Z
+- **Last updated:** 2026-12-23T17:18:25Z
 
 ## Partner evidence
 
-- **Convex:** The React app uses the provider. The development experiment uses HTTP actions, scheduled functions and temporary file storage (`src/main.tsx`, `convex/http.ts`, `convex/agent.ts`).
+- **Convex:** Cases use indexed live queries, atomic mutations, scheduled story changes and file storage. Verified on development (`convex/schema.ts`, `convex/cases.ts`, `convex/schedule.ts`, `convex/usage.ts`).
 - **Photon:** Received live Telegram messages, downloaded photos and sent an echo and a scheduled follow-up on development (`convex/convex.config.ts`, `convex/photon.ts`, `convex/http.ts`, `convex/agent.ts`).
 
 ## Log
@@ -68,3 +68,10 @@ Uploaded toys fill the tape when the photo has room around the face. A tight cro
 Added landscape, portrait and left-edge crops of the teddy to the development lab without preset framing (`src/labCrops.ts`).
 Played all nine combinations in Chrome at 1366px and 360px. All 18 comparison screenshots of the original toys matched byte for byte.
 All 132 tests, type checking and the production build passed.
+
+### 2026-12-23 - 637ea91
+
+Stored cases, event histories and opt-in board entries in Convex. Owner checks protect changes, and release papers have separate read access (`convex/schema.ts`, `convex/cases.ts`).
+Scheduled story events, proof timeouts and file cleanup. Added atomic usage reservations and request limits (`convex/schedule.ts`, `convex/usage.ts`).
+A private 90-second demo on Convex development reached joined at 90.006 seconds with all seven events in order. Also verified an uploaded toy and an on-time sample release. Removed the test cases.
+Proof outcomes are temporary desk-photo fixtures. No AI ran. All 158 tests, type checking and the production build passed.
