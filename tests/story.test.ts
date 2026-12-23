@@ -1,0 +1,225 @@
+import { describe, expect, it } from "vitest";
+import {
+  applyAction, canReleaseOnHonour, createCase, loyaltyAt, tapeTimes,
+  type Finding, type ProofResult, type StoryAction, type StoryCase,
+} from "../convex/lib/story";
+
+const startAt = 1_800_000_000_000;
+const deadlineAt = startAt + 90_000;
+const details = {
+  toyName: "Mr. Buttons",
+  toyPhoto: "toy-photo-id",
+  chore: "Clean your desk",
+  startAt,
+  deadlineAt,
+};
+const fresh = () => createCase(details, 0).state;
+const submit = (state: StoryCase, now = startAt, id = "photo-1") =>
+  applyAction(state, { type: "submit", id }, now);
+const judge = (state: StoryCase, result: ProofResult, now = startAt, id = "photo-1") =>
+  applyAction(state, { type: "judge", id, result }, now);
+const checked = (chore: Finding, object: Finding): ProofResult => ({ kind: "checked", chore, object });
+const accepted = checked("yes", "yes");
+const missing = checked("yes", "no");
+const deadline = { type: "deadline" } as const;
+const honour = { type: "honour" } as const;
+
+describe("case setup and timing in milliseconds", () => {
+  it("starts held with an opening note, no attempts and no stored loyalty", () => {
+    const { state, events } = createCase(details, 0.4);
+    expect(state).toMatchObject({
+      ...details, status: "held", proofObject: "mug", tries: 0, pendingProof: null, release: null,
+    });
+    expect(state).not.toHaveProperty("loyalty");
+    expect(events).toEqual(["opening"]);
+  });
+
+  it("uses all six equal intervals and overrides them with a spoon for samples", () => {
+    const objects = ["spoon", "sock", "mug", "banana", "roll of tape", "playing card"];
+    for (const [i, object] of objects.entries()) {
+      for (const roll of [i / 6, (i + 0.9999) / 6]) {
+        expect(createCase(details, roll).state.proofObject).toBe(object);
+        expect(createCase({ ...details, sample: true }, roll).state.proofObject).toBe("spoon");
+      }
+    }
+  });
+
+  it("rejects invalid time windows or random inputs", () => {
+    for (const end of [startAt, startAt - 1, Infinity, NaN]) {
+      expect(() => createCase({ ...details, deadlineAt: end }, 0)).toThrow(RangeError);
+    }
+    for (const roll of [-0.1, 1, NaN]) expect(() => createCase(details, roll)).toThrow(RangeError);
+  });
+
+  it("times tapes for a 90-second case and a six-hour case", () => {
+    expect(tapeTimes(fresh())).toEqual([startAt, startAt + 45_000, startAt + 76_500]);
+    const hour = 3_600_000;
+    const long = createCase({ ...details, deadlineAt: startAt + 6 * hour }, 0).state;
+    expect(tapeTimes(long)).toEqual([startAt, startAt + 3 * hour, startAt + 5 * hour + 360_000]);
+  });
+
+  it.each([
+    [-1, 100], [0, 100], [11_250, 87.5], [45_000, 50], [76_500, 15], [90_000, 0], [90_001, 0],
+  ])("derives loyalty at offset %i", (offset, expected) => {
+    expect(loyaltyAt(fresh(), startAt + offset)).toBeCloseTo(expected);
+  });
+
+  it("fires each tape once, never early, and permits warnings while held", () => {
+    let state = fresh();
+    for (const tape of [1, 2, 3] as const) {
+      const due = tapeTimes(state)[tape - 1]!;
+      const action = { type: "tape", tape } as const;
+      expect(applyAction(state, action, due - 1).events).toEqual([]);
+      const step = applyAction(state, action, due);
+      expect(step.events).toEqual([`tape${tape}`]);
+      state = step.state;
+      expect(applyAction(state, action, due).events).toEqual([]);
+    }
+    expect(applyAction(state, { type: "warning" }, deadlineAt - 1).events).toEqual(["warning"]);
+  });
+
+  it("joins once at the deadline and suppresses further tapes and warnings", () => {
+    const state = fresh();
+    expect(applyAction(state, deadline, deadlineAt - 1)).toEqual({ state, events: [] });
+    const joined = applyAction(state, deadline, deadlineAt);
+    expect(joined.state.status).toBe("joined");
+    expect(joined.events).toEqual(["joined"]);
+    for (const action of [deadline, { type: "tape", tape: 3 }, { type: "warning" }] as const) {
+      expect(applyAction(joined.state, action, deadlineAt + 1).events).toEqual([]);
+    }
+  });
+});
+
+describe("proof timing", () => {
+  it("frees on time when both checks pass before the deadline", () => {
+    const step = judge(submit(fresh()).state, accepted, startAt + 100);
+    expect(step.state).toMatchObject({ status: "freed", release: "onTime", tries: 0, pendingProof: null });
+    expect(step.events).toEqual(["accepted"]);
+  });
+
+  it("lets a joined toy be won back", () => {
+    const joined = applyAction(fresh(), deadline, deadlineAt).state;
+    const step = judge(submit(joined, deadlineAt + 1).state, accepted, deadlineAt + 2);
+    expect(step.state).toMatchObject({ status: "freed", release: "wonBack" });
+    expect(step.events).toEqual(["wonBack"]);
+  });
+
+  it("treats a submission exactly at the deadline as late even if the job is delayed", () => {
+    const late = submit(fresh(), deadlineAt);
+    expect(late.events).toEqual(["joined"]);
+    expect(late.state.status).toBe("joined");
+    expect(judge(late.state, accepted, deadlineAt + 1).state.release).toBe("wonBack");
+  });
+
+  it("waits silently for a timely submission and honours its time even after the deadline", () => {
+    const pending = submit(fresh(), deadlineAt - 1).state;
+    for (const action of [deadline, { type: "warning" }, { type: "tape", tape: 3 }] as const) {
+      expect(applyAction(pending, action, deadlineAt)).toEqual({ state: pending, events: [] });
+    }
+    const step = judge(pending, accepted, deadlineAt + 1_000);
+    expect(step.state).toMatchObject({ status: "freed", release: "onTime" });
+    expect(step.events).toEqual(["accepted"]);
+  });
+
+  it.each([
+    [missing, 1, "objectMissing"],
+    [checked("unsure", "yes"), 1, "choreUnclear"],
+    [{ kind: "refused" }, 0, "refused"],
+    [{ kind: "failed" }, 0, "failed"],
+  ] as const)("joins immediately after a timely check ends unsuccessfully (%j)", (result, tries, event) => {
+    const pending = submit(fresh(), deadlineAt - 1).state;
+    const waiting = applyAction(pending, deadline, deadlineAt).state;
+    const step = judge(waiting, result, deadlineAt + 5);
+    expect(step.state).toMatchObject({ status: "joined", tries, pendingProof: null, release: null });
+    expect(step.events).toEqual([event, "joined"]);
+  });
+
+  it("keeps the original pending photo and ignores stale or repeated results", () => {
+    const original = Object.freeze(fresh());
+    const pending = submit(original).state;
+    expect(original.pendingProof).toBeNull();
+    expect(submit(pending, startAt + 1, "photo-2")).toEqual({ state: pending, events: [] });
+    expect(judge(pending, accepted, startAt + 2, "photo-2")).toEqual({ state: pending, events: [] });
+    const rejected = judge(pending, missing, startAt + 3).state;
+    expect(judge(rejected, missing, startAt + 4)).toEqual({ state: rejected, events: [] });
+    const next = submit(rejected, startAt + 5, "photo-2").state;
+    expect(judge(next, accepted, startAt + 6)).toEqual({ state: next, events: [] });
+  });
+});
+
+describe("tries and honour release", () => {
+  it.each([
+    ["no", "yes", "choreIncomplete"],
+    ["yes", "no", "objectMissing"],
+    ["no", "no", "bothMissing"],
+    ["unsure", "yes", "choreUnclear"],
+    ["yes", "unsure", "objectUnclear"],
+    ["unsure", "unsure", "bothUnclear"],
+    ["no", "unsure", "incompleteAndUnclearObject"],
+    ["unsure", "no", "unclearAndMissingObject"],
+  ] as const)("chore %s and object %s give one try and a specific reason", (chore, object, reason) => {
+    const step = judge(submit(fresh()).state, checked(chore, object));
+    expect(step.state).toMatchObject({ status: "held", tries: 1, pendingProof: null });
+    expect(step.events).toEqual([reason]);
+    expect(canReleaseOnHonour(step.state)).toBe(false);
+  });
+
+  it("lets an in-flight third proof decide before an honour release can override it", () => {
+    const first = judge(submit(fresh()).state, missing).state;
+    const second = judge(submit(first, startAt, "b").state, missing, startAt, "b").state;
+    const pending = submit(second, deadlineAt - 1, "c").state;
+    expect(canReleaseOnHonour(pending)).toBe(false);
+    expect(applyAction(pending, honour, deadlineAt)).toEqual({ state: pending, events: [] });
+    const timely = judge(pending, accepted, deadlineAt + 1, "c");
+    expect(timely.state.release).toBe("onTime");
+    const rejected = judge(pending, missing, deadlineAt + 1, "c");
+    expect(rejected.state.status).toBe("joined");
+    expect(canReleaseOnHonour(rejected.state)).toBe(true);
+    expect(applyAction(rejected.state, honour, deadlineAt + 2).state.release).toBe("wonBack");
+  });
+
+  it("offers exactly at the second counted try, excluding refusals and failures", () => {
+    let state = fresh();
+    expect(canReleaseOnHonour(state)).toBe(false);
+    const outcomes: ProofResult[] = [missing, { kind: "refused" }, { kind: "failed" }];
+    for (const [i, result] of outcomes.entries()) {
+      const id = String(i);
+      const step = judge(submit(state, startAt, id).state, result, startAt, id);
+      state = step.state;
+      expect(state).toMatchObject({ tries: 1, pendingProof: null, status: "held" });
+      expect(step.events).toEqual([["objectMissing", "refused", "failed"][i]]);
+      expect(applyAction(state, honour, startAt)).toEqual({ state, events: [] });
+    }
+    const second = judge(submit(state, startAt, "4").state, checked("unsure", "yes"), startAt, "4");
+    expect(second.state.tries).toBe(2);
+    expect(second.events).toEqual(["choreUnclear", "honourOffered"]);
+    expect(canReleaseOnHonour(second.state)).toBe(true);
+    const third = judge(submit(second.state, startAt, "5").state, missing, startAt, "5");
+    expect(third.events).toEqual(["objectMissing"]);
+    expect(canReleaseOnHonour(third.state)).toBe(true);
+    const released = applyAction(second.state, honour, deadlineAt - 1);
+    expect(released.state).toMatchObject({ status: "freed", release: "onTime" });
+    expect(released.events).toEqual(["honourAccepted"]);
+    expect(canReleaseOnHonour(released.state)).toBe(false);
+    const joined = applyAction(second.state, deadline, deadlineAt).state;
+    const won = applyAction(joined, honour, deadlineAt + 1);
+    expect(won.state).toMatchObject({ status: "freed", release: "wonBack" });
+    expect(won.events).toEqual(["honourWonBack"]);
+  });
+});
+
+it("freed is final for every action, including future tapes, warnings and deadlines", () => {
+  const freed = Object.freeze(judge(submit(fresh()).state, accepted).state);
+  const actions: StoryAction[] = [
+    { type: "tape", tape: 1 }, { type: "tape", tape: 2 }, { type: "tape", tape: 3 },
+    { type: "warning" }, deadline, honour, { type: "submit", id: "new" },
+    { type: "judge", id: "photo-1", result: missing },
+  ];
+  for (const now of [startAt, startAt + 80_000, deadlineAt, deadlineAt + 1]) {
+    for (const action of actions) {
+      const step = applyAction(freed, action, now);
+      expect(step.state).toBe(freed);
+      expect(step.events).toEqual([]);
+    }
+  }
+});

@@ -1,0 +1,120 @@
+# Ransom
+
+Two useless kidnappers take your teddy and text you until you do your chore. Stall too long and he joins the gang.
+
+This is an entry for Build Break Week 2 (https://buildbreak.sh). It closes Sunday Dec 27, 2026, 11:59 PM PT. Judges open the live site, may try it for about 90 seconds, and check the repo for real use of Convex and partner tools. The work goes to a separate reviewer after every step.
+
+## Working rules
+
+- Do only the step you were given. If a later step needs something, leave it for that step.
+- Library facts in this file came from docs read on Dec 23, 2026. Before using a package, check its installed types and README in `node_modules`. If they disagree with this file, follow the package and tell me.
+- Never invent an API, a test result, a sample AI verdict or a partner integration. If something is blocked, say what blocks it.
+- Never ask me to paste a key into chat, and never write one to a file. Give me the `npx convex env set NAME` command to run myself.
+- Commit locally when a step is finished and its checks pass. Do not push, create a remote, deploy to production or submit anything unless the step says so.
+- After each step, update `hackathon.md` using the Build Break skill in `.agents/skills/buildbreak/`.
+- I'm on Windows. npm scripts must work in PowerShell.
+
+End every step with: what now works, the exact checks you ran and their results, anything untested, and what you need from me.
+
+## The story
+
+- **The Boss** writes short, stern ransom notes and thinks he is a criminal genius.
+- **Kevin**, his assistant, types in lowercase and keeps getting attached to the hostage.
+- There is never any violence, injury or menace toward the user. The threat is that **the toy starts to prefer the kidnappers**. "They have snacks here."
+- If the deadline passes, the toy joins the gang and gets a membership card. The user can still win him back by doing the chore.
+- They never ask for money. "We accept chores only."
+
+Tone samples:
+
+- Boss: "We have Mr. Buttons. Clean your desk. Tell no one. Or tell people. It's a desk."
+- Kevin: "he likes the blue blanket best"
+- Toy, tape 1: "Please. Just clean the desk. I have a family. It's you. You're the family."
+- Toy, tape 2: "The food is actually very good here."
+- Toy, tape 3: "Kevin tucks me in. When did you last tuck me in?"
+- Accepted: "Clean desk. Spoon confirmed. Kevin is crying."
+
+Jokes come from specific details and stay short. No puns on "bear", no exclamation-mark enthusiasm, no emoji in the Boss's lines.
+
+## The rules of a case
+
+Status is `held`, `freed` or `joined`.
+
+- A case has a toy name, toy photo, chore, proof object, `startAt` and `deadlineAt`.
+- **Proof object:** a random household item that must appear in the proof photo, so an old photo can't be reused. Pick from: spoon, sock, mug, banana, roll of tape, playing card. Sample cases always use the spoon.
+- **Tapes** land at 0%, 50% and 85% of the time between start and deadline.
+- **Loyalty** is 100 at the start and falls in a straight line to 0 at the deadline. Derive it from timestamps; do not store it.
+- **Deadline:** `held` becomes `joined`, unless a proof submitted before the deadline is still being checked. Then the result of that check decides.
+- **Proof** can be sent while `held` or `joined`. Accept it only when the chore looks done AND the proof object is visible. Either one gives `freed`. Record whether the toy was freed on time or won back.
+- **Not accepted** (no, or unsure) gives a specific reason and counts as a try. After two such tries, offer an honour-system release.
+- A photo refused for safety, or a failed AI call, does not count as a try.
+- `freed` is final. No tape, warning or deadline may fire after it.
+
+## Privacy and safety
+
+- Toys and objects only. Refuse photos showing people, pets, or readable private documents, and delete them immediately.
+- The first message says this is a game.
+- A case has two secrets: `viewToken` (in the case link, read-only) and `ownerToken` (returned once at creation, needed for every change). A query must never return `ownerToken`.
+- Queries reachable with `viewToken` never return proof photos or Telegram identifiers.
+- Release papers use a third token, created only when the owner chooses to share.
+- The public board is opt-in and shows only toy name, status and timer.
+- Proof photos are deleted 24 hours after upload. `STOP`, or "End case" on the site, cancels pending jobs and deletes the case, its events and its photos.
+- Resize images in the browser to at most 1280px and re-encode as JPEG before upload, which also strips location data. Validate type and size again on the server.
+
+## Stack
+
+React, Vite, TypeScript (strict), Convex, `@convex-dev/static-hosting`, `@photon-ai/convex`, `vitest`, `convex-test`. No separate server. Add another dependency only when it clearly saves work, and say why.
+
+| Path | Job |
+|---|---|
+| `convex/lib/story.ts` | Pure rules above. No Convex imports, no `Date.now()`; time is passed in |
+| `convex/lib/lines.ts` | Handwritten lines for every event, chosen by a seed so a case is repeatable |
+| `convex/schema.ts` | `cases`, `events`, `tapes`, `channels`, `usage` |
+| `convex/cases.ts` | Queries and mutations used by both the site and Telegram |
+| `convex/schedule.ts` | Tapes, deadlines and cleanup. Every job rechecks the case before acting |
+| `convex/vision.ts` | Toy check and proof check |
+| `convex/photon.ts`, `convex/agent.ts` | Telegram in and out |
+| `convex/hedra.ts` | Optional paid video |
+| `src/components/TapePlayer.tsx` | Free camcorder tape, or a Hedra video if one exists |
+| `src/samples.ts` | Sample toys, proof photos and recorded verdicts |
+
+The site and Telegram share one engine. Never copy case rules into a UI or channel file.
+
+## Library facts
+
+### Convex static hosting
+- Use the setup where the app owns the root: `app.use(staticHosting)` with no `httpPrefix`.
+- In `convex/http.ts`, register Photon's routes first and `registerStaticRoutes(http, components.staticHosting)` last. The webhook URL must stay `/photon/webhook`.
+
+### Photon (Beta, `@photon-ai/convex` 0.3.x, needs Convex 1.31+)
+- `app.use(photon)` from `@photon-ai/convex/convex.config`.
+- `new PhotonComponent(components.photon, { onTurn: internal.agent.respond })`, then `photon.registerRoutes(http)`.
+- Env: `PHOTON_PROJECT_ID`, `PHOTON_API_KEY`, `PHOTON_WEBHOOK_SECRET`.
+- Dashboard webhook: URL `https://<deployment>.convex.site/photon/webhook`, API version `2026-07-01`, event `message.received`.
+- The handler receives `spaceId`, `turnId`, `messages`, `carried`, and must call `photon.completeTurn(ctx, args)`.
+- Send with `photon.sendMessage(ctx, { spaceId, turnId?, content: { type: "text", format: "plain", text } })`. Leave out `turnId` for scheduled messages.
+- The person must message the bot first.
+- Telegram through Photon has no reactions and no read receipts. Typing lasts about 5 seconds.
+- Download a photo: `GET https://api.photon.codes/v1/projects/{projectId}/attachments/{attachmentId}/content` with `Authorization: Bearer <key>`. It may answer `ATTACHMENT_NOT_READY` with `Retry-After`.
+- Not documented: the shape of an incoming photo message, and whether `t.me/<bot>?start=CODE` delivers the code. Find out from a real message.
+
+### Groq
+- `POST https://api.groq.com/openai/v1/chat/completions`, env `GROQ_API_KEY`.
+- Photos: `qwen/qwen3.8-27b`, with `response_format: { "type": "json_object" }`. Up to 3 images.
+- Listed limits are roughly 10 requests a minute, 100 a day and 8,000 tokens a minute per model. An image costs about 2,048 tokens, so expect only a few photo checks a minute.
+
+### Hedra (paid, off by default)
+- Header `Authorization: Key $HEDRA_API_KEY`, host `https://api.hedra.com`.
+- `POST /v3/models/omnihuman-15/estimate` prices a job without running it. `POST /v3/models/omnihuman-15` runs it.
+- Body: `{ "input": { "start_image": { "source": "url", "url": "..." }, "audio": { "source": "url", "url": "..." }, "resolution": "720p", "aspect_ratio": "16:9" }, "idempotency_key": "..." }`.
+- Poll `GET /v3/jobs/{job_id}`. On `COMPLETED`, read `outputs[].url` and copy the file into Convex storage, because output links may expire.
+- Listed price: $0.16 a second.
+
+## Look
+
+The kidnappers are amateurs who cut their ransom notes out of **supermarket flyers**. Build everything from that: loud price-tag yellow, sale red and coupon cyan paper scraps, badly cut and taped onto pale kitchen lino.
+
+- Cut-out mixed lettering is for the Boss's headlines only. Everything else uses one very readable typeface.
+- The tape player is the hero, not a card in a grid.
+- Avoid: dark hacker or neon styling, purple gradients, glass panels, rows of identical rounded cards, manila-folder detective clichés.
+- Readable at 360px wide, usable by keyboard, visible focus, WCAG AA contrast, captions always on, and `prefers-reduced-motion` respected.
+- Buttons say what happens: "Take my teddy", "Send proof", "End case".
