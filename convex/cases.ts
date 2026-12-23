@@ -109,7 +109,7 @@ export const create = mutation({
     const startAt = Date.now();
     const opening = createCase({
       toyName, chore, startAt, deadlineAt: startAt + duration,
-      toyPhoto: upload?.file ?? sample!.photo, sample: !!sample,
+      toyPhoto: upload?.file ?? sample!.photo,
     }, Math.random());
 
     const viewToken = crypto.randomUUID();
@@ -210,15 +210,15 @@ async function beginCheck(ctx: MutationCtx, row: Doc<"cases">, proof: keyof type
     await ctx.db.insert("proofPhotos", { caseId, checkId, file, deleteAt, job });
   }
   await ctx.db.patch(caseId, { checkJobs });
-  return checkId;
+  return { checkId, expiresAt: proofExpiresAt(now) };
 }
 
 export const submitProof = mutation({
   args: { ...owner, sample: sampleProof },
   handler: async (ctx, args): Promise<void> => {
     const row = await owned(ctx, args);
-    if (row.toyFile || !supportsSampleProof(row.story.chore)) {
-      throw new Error("The bundled photos are only for a sample toy with the clean-desk chore.");
+    if (!supportsSampleProof(row.demo, row.story)) {
+      throw new Error("The recorded desk photos are only for a 90-second desk chore with a spoon.");
     }
     await beginCheck(ctx, row, args.sample);
   },
@@ -230,23 +230,23 @@ export const startProof = internalMutation({
   args: { ...owner, jpeg: v.bytes() },
   handler: async (ctx, args) => {
     const row = await owned(ctx, args);
-    const checkId = await beginCheck(ctx, row, args.jpeg);
-    return { caseId: row._id, checkId, chore: row.story.chore, proofObject: row.story.proofObject };
+    const check = await beginCheck(ctx, row, args.jpeg);
+    return { caseId: row._id, ...check, chore: row.story.chore, proofObject: row.story.proofObject };
   },
 });
 
 export const applyVerdict = internalMutation({
   args: {
     caseId: v.id("cases"), checkId: v.string(), result: verdict,
-    recorded: v.optional(v.boolean()), note: v.optional(v.string()),
+    recorded: v.optional(v.boolean()), note: v.optional(v.string()), unavailable: v.optional(v.boolean()),
   },
-  handler: async (ctx, { caseId, checkId, result, recorded, note }): Promise<void> => {
+  handler: async (ctx, { caseId, checkId, result, recorded, note, unavailable }): Promise<void> => {
     const row = await ctx.db.get(caseId);
     if (!row || !validToken(checkId)) return;
     if (result.kind === "refused") await removeProof(ctx, caseId, checkId, true);
     if (row.story.pendingProof?.id !== checkId) return;
     const step = applyAction(row.story, { type: "judge", id: checkId, result }, Date.now());
-    await saveStep(ctx, row, step, { recorded, note });
+    await saveStep(ctx, row, step, { recorded, note, unavailable });
   },
 });
 

@@ -33,76 +33,79 @@ it("budgets fifteen checks per address and sixty overall by default, including c
   let now = midnight;
   for (let address = 1; address <= 4; address++) {
     for (let i = 0; i < 15; i++) {
-      expect(await viaAction(address)).toBe(true);
+      expect(await viaAction(address)).toBe("reserved");
       vi.setSystemTime(now += 61_000);
     }
-    expect(await viaAction(address)).toBe(false);
+    expect(await viaAction(address)).toBe("asleep");
   }
-  expect(await viaAction(5)).toBe(false);
+  expect(await viaAction(5)).toBe("asleep");
 });
 
 it("only one visitor takes the last daily Groq slot, even across simultaneous requests", async () => {
   vi.stubEnv("GROQ_DAILY_LIMIT", "1");
   const { reserve, usage } = setup();
   const results = await Promise.all([reserve(), reserve("192.0.2.2")]);
-  expect(results.sort()).toEqual([false, true]);
+  expect(results.sort()).toEqual(["asleep", "reserved"]);
   const counters = await usage();
   vi.setSystemTime(midnight + 61_000);
-  expect(await reserve("192.0.2.3")).toBe(false);
+  expect(await reserve("192.0.2.3")).toBe("asleep");
   expect(await usage()).toEqual(counters);
 });
 
-it("enforces two checks across a minute boundary and reopens each slot separately", async () => {
+it("enforces three checks across a minute boundary and reopens each slot separately", async () => {
   const { reserve } = setup();
   vi.setSystemTime(midnight + 57_000);
-  expect(await reserve()).toBe(true);
+  expect(await reserve()).toBe("reserved");
   vi.setSystemTime(midnight + 59_000);
-  expect(await reserve()).toBe(true);
+  expect(await reserve()).toBe("reserved");
   vi.setSystemTime(midnight + 60_000);
-  expect(await reserve("192.0.2.2")).toBe(false);
+  expect(await reserve("192.0.2.2")).toEqual({ retryAt: midnight + 77_000 });
+  vi.setSystemTime(midnight + 77_000);
+  expect(await reserve("192.0.2.2")).toBe("reserved");
+  expect(await reserve("192.0.2.2")).toEqual({ retryAt: midnight + 117_000 });
   vi.setSystemTime(midnight + 117_000);
-  expect(await reserve()).toBe(true);
-  expect(await reserve()).toBe(false);
+  expect(await reserve()).toBe("reserved");
+  expect(await reserve()).toEqual({ retryAt: midnight + 119_000 });
   vi.setSystemTime(midnight + 119_000);
-  expect(await reserve()).toBe(true);
+  expect(await reserve()).toBe("reserved");
 });
 
 it("denies a visitor before spending global slots and expires hashed visitor rows at midnight UTC", async () => {
   vi.stubEnv("GROQ_VISITOR_DAILY_LIMIT", "1");
   vi.setSystemTime(midnight - 90_000);
   const { t, reserve, usage } = setup();
-  expect(await reserve()).toBe(true);
+  expect(await reserve()).toBe("reserved");
   const counters = await usage();
   expect(JSON.stringify(counters)).not.toContain("192.0.2.1");
-  expect(await reserve()).toBe(false);
+  expect(await reserve()).toBe("asleep");
   expect(await usage()).toEqual(counters);
-  expect(await reserve("192.0.2.2")).toBe(true);
+  expect(await reserve("192.0.2.2")).toBe("reserved");
   await vi.advanceTimersByTimeAsync(90_000);
   await t.finishInProgressScheduledFunctions();
   expect((await usage()).some(row => row.key.startsWith("visitor:"))).toBe(false);
-  expect(await reserve()).toBe(true);
+  expect(await reserve()).toBe("reserved");
 });
 
 it("leaves capacity for another visitor when the configured day is smaller than the visitor budget", async () => {
   vi.stubEnv("GROQ_DAILY_LIMIT", "2");
   const { reserve } = setup();
-  expect(await reserve()).toBe(true);
-  expect(await reserve()).toBe(false);
-  expect(await reserve("192.0.2.2")).toBe(true);
+  expect(await reserve()).toBe("reserved");
+  expect(await reserve()).toBe("asleep");
+  expect(await reserve("192.0.2.2")).toBe("reserved");
 });
 
 it("allows a lower minute limit and honors it across visitors", async () => {
   vi.stubEnv("GROQ_MINUTE_LIMIT", "1");
   const { reserve } = setup();
-  expect(await reserve()).toBe(true);
-  expect(await reserve("192.0.2.2")).toBe(false);
+  expect(await reserve()).toBe("reserved");
+  expect(await reserve("192.0.2.2")).toEqual({ retryAt: midnight + 60_000 });
   vi.setSystemTime(midnight + 60_000);
-  expect(await reserve("192.0.2.2")).toBe(true);
+  expect(await reserve("192.0.2.2")).toBe("reserved");
 });
 
 it.each([
   ...variables.map(key => [key, "0"] as const),
-  ["GROQ_MINUTE_LIMIT", "3"],
+  ["GROQ_MINUTE_LIMIT", "4"],
   ["GROQ_DAILY_LIMIT", "100"],
   ["GROQ_DAILY_LIMIT", "-1"],
   ["GROQ_VISITOR_DAILY_LIMIT", "5.5"],
@@ -110,6 +113,27 @@ it.each([
 ] as const)("fails closed with %s set to %s", async (key, value) => {
   vi.stubEnv(key, value);
   const { reserve, usage } = setup();
-  expect(await reserve()).toBe(false);
+  expect(await reserve()).toBe(key === "GROQ_MINUTE_LIMIT" ? "busy" : "asleep");
   expect(await usage()).toEqual([]);
+});
+
+it("honours the configured maximum and computes a real opening if the limit drops", async () => {
+  vi.stubEnv("GROQ_MINUTE_LIMIT", "3");
+  const { reserve, usage } = setup();
+  for (const ms of [0, 100, 20_000]) {
+    vi.setSystemTime(midnight + ms);
+    expect(await reserve()).toBe("reserved");
+  }
+  const before = await usage();
+  vi.stubEnv("GROQ_MINUTE_LIMIT", "1");
+  expect(await reserve()).toEqual({ retryAt: midnight + 80_000 });
+  expect(await usage()).toEqual(before);
+});
+
+it("prioritizes an exhausted day over a minute wait", async () => {
+  vi.stubEnv("GROQ_MINUTE_LIMIT", "1");
+  vi.stubEnv("GROQ_DAILY_LIMIT", "1");
+  const { reserve } = setup();
+  expect(await reserve()).toBe("reserved");
+  expect(await reserve("192.0.2.2")).toBe("asleep");
 });

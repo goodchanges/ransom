@@ -45,15 +45,21 @@ const { viewToken, ownerToken } = await client.mutation(api.cases.create, {
 
 Sample IDs are `toy-1`, `toy-2` and `toy-3`. Only samples set a frame width.
 For uploads call `vision.checkToy({ jpeg })` with a JPEG ArrayBuffer.
-The browser scales to 1280 pixels and re-encodes. The server checks the JPEG
-structure, size (1 MiB) and both dimensions and strips metadata before use.
-Groq checks the subject and suggests a name and mouth. The visitor can move
-and resize the mouth before creation. Use `toy: { ticket, mouth: { x, y, width } }`.
+The browser re-encodes toys up to 1280 pixels and proofs up to 768 pixels.
+The server checks JPEG structure, size (1 MiB) and both dimensions and strips
+metadata, including multipart APP2 profiles. Convex uses `jpeg-js` with decode
+limits to derive a square check copy from the same cleaned JPEG it keeps for
+the tape. A separate check image cannot be supplied by the client.
+Groq checks the subject and suggests a name and mouth. The server capitalises
+the name and marks fallback positions with `mouthFallback`. The visitor can
+preview, move and resize the mouth before creation. Use `toy: { ticket, mouth: { x, y, width } }`.
 Only the internal approval path can store a toy. Its random ticket is valid
 once for 15 minutes. Claiming it and creating the case are atomic. Raw bytes,
 URLs and existing file IDs are invalid for `cases.create`.
 
-Set `demo: true` for 90 seconds. For a real case use `demo: false` and
+Set `demo: true` for 90 seconds with a spoon. Uploaded toys start with
+“Clean my desk” in the editable chore field. Real cases draw a random
+proof item. For a real case use `demo: false` and
 `durationMs` from 900000 to 604800000 inclusive. Names are limited to 48
 characters and chores to 160. The board is off by default. Pass
 `onBoard: true` to opt in. Creation, uploads and proof submissions allow
@@ -70,7 +76,7 @@ of the address and expire at the minute boundary.
 | `cases.events` | `viewToken`. Latest 100 events in chronological order. Tapes have a `scene`. Other events have `speaker` and `text`. Pass the oldest sequence as `before` to read an earlier page. |
 | `cases.board` | Public. Up to 50 opted-in toys with name, status and timestamps only. |
 | `cases.setBoard` | Both credentials and `onBoard`. |
-| `cases.submitProof` | Both credentials and one bundled `sample`. One pending check at a time. |
+| `cases.submitProof` | Both credentials and a recorded `sample` for a 90-second desk chore with a spoon. One pending check at a time. |
 | `cases.ignoreThem` | Both credentials and `seenTape` (1–3). Only advances a held demo with that latest tape and no active proof check. Replaces future timers while retaining cleanup at creation plus 24 hours. |
 | `cases.honour` | Both credentials. The story engine decides eligibility. |
 | `cases.sharePapers` | Both credentials on a freed case. Issues a separate share credential on first use. |
@@ -94,7 +100,11 @@ phrases. These safeguards depend on the model recognizing the image content.
 A missed detection is possible. The model supplies observations, never the
 game outcome. Only `lib/story.ts` decides. A timeout, malformed response or
 exhausted allowance costs no try. Groq requests time out after 18 seconds.
-The case also expires lost checks at 60 seconds.
+The case also expires lost checks at 60 seconds. A request can wait up to
+40 seconds from submission for a slot. The third of three quick reservations
+must be at least 20 seconds after the first. The reservation mutation checks
+the pending proof ID and budgets again on wake, even after the case deadline.
+The action calls Groq at most once. A failed reservation costs no try.
 
 Before opening a picker the site discloses the Groq transfer and deletion
 schedule. The app deletes failed or refused photos immediately, abandoned
@@ -109,7 +119,7 @@ settings turn off external checks. The daily limits reset at midnight UTC.
 | Setting | Default | Maximum |
 |---|---:|---:|
 | `GROQ_DAILY_LIMIT` | 60 | 99 |
-| `GROQ_MINUTE_LIMIT` | 2 | 2 per rolling 60 seconds |
+| `GROQ_MINUTE_LIMIT` | 3 | 3 per rolling 60 seconds |
 | `GROQ_VISITOR_DAILY_LIMIT` | 15 | 99, also limited by the global allowance |
 
 The visitor counter uses a daily hash of the address from Convex request
@@ -130,7 +140,7 @@ The six JPEGs in `public/samples/` are AI-generated toys and desk scenes.
 Each is 1280 × 720 with the original watermark visible. The source PNGs are
 kept locally in the ignored `sample-originals/` directory outside `public/`.
 
-## Development check on 23 December 2026 UTC
+## Original step 6 check on 23 December 2026 UTC
 
 Only the AI-generated samples above went through the live model.
 **Real phone photos have not been tested.** People, pets, private
@@ -157,3 +167,73 @@ context, we ran the full set again. No model answers were manually corrected.
 The run used 14 live photo requests including retries and the additional
 browser proof, plus one model-list request. The demo replays only the final
 three desk reports. These checks cover the development samples only.
+
+## Step 6 review on 23 December 2026 UTC
+
+We made 17 live Groq photo requests on development, including one failed check.
+We used the same bundled pictures as above and one off-centre portrait crop.
+These numbers describe this run. They do not predict latency or accuracy on a new toy.
+
+### Image size and mouth placement
+
+Chrome re-encoded the same teddy at 1280 × 720 and 768 × 432. With the same
+box prompt, both used 1,066 prompt tokens and 79 completion tokens. The smaller
+JPEG was about 68 kB versus 175 kB before metadata removal. The mouth
+centre estimates were (0.525, 0.375) on the smaller copy and (0.500, 0.220) on
+the larger one. On the original prompt, scaling y by the aspect ratio moved
+0.210 to 0.373. But on a 480 × 720 portrait, scaling x moved 0.450 to 0.675,
+still 0.058 off the mark. The unpadded box missed x too, at 0.475.
+
+For the final toy checks we kept the top edge, padded to a square and asked
+for the mouth box on a 0–1000 scale. Centring the landscape vertically had
+put the soldier at y = 0.216. Keeping the top edge improved it to 0.267.
+The server removes the padding from the coordinates. The tape keeps its
+original dimensions and the visitor can correct any estimate. Unusable boxes
+trigger a visible request to position the mouth.
+
+| Toy | Estimated x, y | Hand-marked x, y | Prompt + completion | Total tokens |
+|---|---|---|---:|---:|
+| Robot | 0.500, 0.298 | 0.500, 0.324 | 1,586 + 79 | 1,665 |
+| Teddy | 0.500, 0.409 | 0.500, 0.385 | 1,586 + 79 | 1,665 |
+| Soldier | 0.510, 0.267 | 0.500, 0.284 | 1,586 + 82 | 1,668 |
+| Teddy crop, x = 344 through 823 | 0.598, 0.370 | 0.617, 0.385 | 1,586 + 79 | 1,665 |
+
+All three 768 × 432 proofs agreed with the recorded chore and spoon observations.
+The clean desk without a spoon used 1,124 + 58 = 1,182 tokens. The two remaining
+desk pictures went through the real file picker in the browser run below.
+
+### Browser retest
+
+The first unpaced run left 2,400 tokens in the header after the first proof.
+The second proof failed without a usable response. Its Convex action took
+0.782 s. The browser harness waited for a hidden duplicate panel until Kevin
+spoke. That made it look like an 18 s timeout. The HTTP status for that
+failure was not captured, so its cause is unconfirmed.
+
+We added a 20 s minimum span for three requests. The retest in Chrome at
+360 × 740 freed the teddy on time, 36.5 s after upload began. The slot
+column includes the reservation transaction. Groq time runs from dispatch
+through reading and validating the response. The queue time is from Groq.
+
+| Upload | Slot | Groq | Queue | HTTP | Prompt + completion | Result |
+|---|---:|---:|---:|---:|---:|---|
+| Teddy | 0.120 s | 0.642 s | 0.254 s | 200 | 1,586 + 79 | Toy approved |
+| Messy desk with spoon | 0.157 s | 0.642 s | 0.238 s | 200 | 1,124 + 59 | Chore incomplete |
+| Clean desk with spoon | 10.923 s | 14.984 s | 14.312 s | 200 | 1,124 + 60 | Accepted |
+
+| Groq response header | Teddy | Messy | Clean |
+|---|---:|---:|---:|
+| `x-ratelimit-limit-requests` | 100 | 100 | 100 |
+| `x-ratelimit-remaining-requests` | 70 | 69 | 68 |
+| `x-ratelimit-reset-requests` | 7h12m0s | 7h26m24s | 7h40m48s |
+| `x-ratelimit-limit-tokens` | 8000 | 8000 | 8000 |
+| `x-ratelimit-remaining-tokens` | 5547 | 2532 | 1061 |
+| `x-ratelimit-reset-tokens` | 18.397s | 45.625s | 58.971s |
+| `retry-after` | absent | absent | absent |
+
+The [Groq headers](https://console.groq.com/docs/rate-limits) describe daily
+requests and tokens per minute. Their remaining budget fell faster than the
+reported final token usage. The last check left 1,061 of 8,000 tokens. We
+kept the cap at three with pacing. The test case was ended. We removed
+the temporary development visitor override and confirmed the original unset
+state. Timing instrumentation was removed. No production deployment was used.

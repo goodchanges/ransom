@@ -53,7 +53,7 @@ it("removes GPS, XMP, Photoshop and comments before, between and after image seg
 });
 
 it("rejects corrupt lengths even in segments that would be stripped", () => {
-  for (const marker of [0xe1, 0xed, 0xfe]) {
+  for (const marker of [0xe1, 0xe2, 0xed, 0xfe]) {
     for (const length of [0, 1, 400]) {
       const image = new Uint8Array(Buffer.concat([
         teddy.subarray(0, -2), Uint8Array.of(0xff, marker, length >> 8, length & 255), teddy.subarray(-2),
@@ -63,20 +63,21 @@ it("rejects corrupt lengths even in segments that would be stripped", () => {
   }
 });
 
-it("allows the browser's single-part colour profile but rejects a mismatched segment size", () => {
-  const image = new Uint8Array(teddy.length + 146);
-  image.set(teddy.subarray(0, 2));
-  image.set([0xff, 0xe2, 0, 144], 2);
-  image.set(new TextEncoder().encode("ICC_PROFILE\0\x01\x01"), 6);
-  image.set([0, 0, 0, 128], 20);
-  image.set(new TextEncoder().encode("acsp"), 56);
-  image.set(new TextEncoder().encode("GPSLatitude=12.3456"), 88);
-  image.set(teddy.subarray(2), 148);
-  const { width, height, jpeg } = validatePhoto(image.buffer);
+it("strips every APP2 by its segment length, including split profiles and unknown data", () => {
+  const upload = new Uint8Array(Buffer.concat([
+    teddy.subarray(0, 2),
+    segment(0xe2, "ICC_PROFILE\0\x01\x02first part"),
+    segment(0xe2, "ICC_PROFILE\0\x02\x02private tags"),
+    segment(0xe2, ""),
+    // An embedded end marker is part of the payload.
+    Uint8Array.of(0xff, 0xe2, 0, 5, 0xff, 0xd9, 1),
+    teddy.subarray(2, -2),
+    segment(0xe2, "unknown application data"),
+    teddy.subarray(-2),
+  ]));
+  const { width, height, jpeg } = validatePhoto(upload.buffer);
   expect({ width, height }).toEqual({ width: 1280, height: 720 });
   expect(Buffer.from(jpeg).equals(teddy)).toBe(true);
-  image[23] = 129;
-  expect(() => validatePhoto(image.buffer)).toThrow();
 });
 
 it("checks both JPEG dimensions against the limit", () => {

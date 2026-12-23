@@ -56,12 +56,13 @@
 .arrived { margin:0 auto 12px; min-height:44px; justify-content:center; gap:8px; font-weight:bold; font-size:15px; text-decoration:underline; text-underline-offset:4px }
 .arrived .icon { background:var(--yellow); width:26px; height:23px; padding:4px; transform:rotate(-4deg) }
 .arrived:hover { color:var(--red) }
-.verdict,.checking { margin-top:15px; border-left:5px solid var(--red); background:var(--paper); padding:11px 42px 12px 14px; position:relative; overflow-wrap:anywhere }
+.verdict,.checking { margin-top:15px; border-left:5px solid var(--cyan); background:var(--paper); padding:11px 42px 12px 14px; position:relative; overflow-wrap:anywhere }
 .verdict { margin:0 0 28px }
 .verdict + .chat .messages { max-height:min(48vh,420px) }
-.verdict b { color:var(--red) }
+.verdict.rejected { border-color:var(--red) }
+.verdict.rejected b { color:var(--red) }
 .verdict p { margin-top:3px }
-.checking { font-weight:bold; border-color:var(--cyan) }
+.checking { font-weight:bold }
 .actions { gap:23px; flex-wrap:wrap }
 .club { padding:30px 8% 40px }
 .membership { padding:18px 24px; margin:auto; color:var(--ink); background:var(--cyan) url("/grain.svg"); box-shadow:5px 6px; border:3px solid; transform:rotate(-2deg); position:relative }

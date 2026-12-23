@@ -8,6 +8,13 @@ it("limits either edge to 1280 pixels, keeps the aspect ratio and never upscales
   expect(photoSize(9999, 1)).toEqual({ width: 1280, height: 1 });
 });
 
+it("scales browser proofs to a 768px long side without shrinking the tape or enlarging a small photo", () => {
+  expect(photoSize(1280, 720, 768)).toEqual({ width: 768, height: 432 });
+  expect(photoSize(720, 1280, 768)).toEqual({ width: 432, height: 768 });
+  expect(photoSize(480, 720, 768)).toEqual({ width: 480, height: 720 });
+  expect(photoSize(1280, 720)).toEqual({ width: 1280, height: 720 });
+});
+
 it("keeps the entire mouth on the image, including after widening it", () => {
   expect(positionMouth({ x: -0.1, y: 2, width: 0.08 })).toEqual({ x: 0.04, y: 1, width: 0.08 });
   expect(positionMouth({ x: 0.99, y: -1, width: 0.2 })).toEqual({ x: 0.9, y: 0, width: 0.2 });

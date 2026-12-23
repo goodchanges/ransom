@@ -245,6 +245,32 @@ it("reserves the last daily slot exactly once and resets at midnight UTC", async
   await expect(t.mutation(internal.usage.reserveDaily, { service: "test", limit: NaN })).rejects.toThrow();
 });
 
+it("replays all three desk reports for an uploaded toy in a 90-second try", async () => {
+  const { read, history, submit, advance } = await start(uploaded);
+  expect(await read()).toMatchObject({ demo: true, proofObject: "spoon" });
+  for (const photo of ["proof-messy", "proof-no-spoon", "proof-clean"] as const) {
+    await submit(photo);
+    await advance(1);
+  }
+  expect((await history()).filter(e => e.recorded).map(e => e.kind)).toEqual([
+    "choreIncomplete", "objectMissing", "accepted",
+  ]);
+  expect(await read()).toMatchObject({ tries: 2, status: "freed" });
+});
+
+it.each(["uploaded", "bundled"])("blocks recorded reports for a real %s case even with a spoon", async source => {
+  const { t, row, submit, read } = await start(source === "uploaded" ? uploaded : sample.toy, false);
+  await t.run(ctx => ctx.db.patch(row._id, { story: { ...row.story, proofObject: "spoon" } }));
+  await expect(submit("proof-clean")).rejects.toThrow(/90-second/);
+  expect(await read()).toMatchObject({ tries: 0, proofExpiresAt: null });
+});
+
+it("blocks desk reports for an older uploaded demo requiring another object", async () => {
+  const { t, row, submit } = await start(uploaded);
+  await t.run(ctx => ctx.db.patch(row._id, { story: { ...row.story, proofObject: "mug" } }));
+  await expect(submit("proof-clean")).rejects.toThrow(/spoon/);
+});
+
 it("does not accept a sample desk fixture as evidence for a different chore", async () => {
   const t = setup();
   const owner = await t.mutation(cases.create, { ...sample, chore: "do my laundry" });

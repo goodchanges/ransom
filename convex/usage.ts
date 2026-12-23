@@ -1,4 +1,5 @@
 import { ConvexError, v } from "convex/values";
+import { proofExpiresAt } from "./lib/story";
 import { internal } from "./_generated/api";
 import { env, internalMutation, type MutationCtx } from "./_generated/server";
 
@@ -73,29 +74,56 @@ export const clearVisitor = internalMutation({
   },
 });
 
-export const reserveVision = internalMutation({
-  args: {},
-  returns: v.boolean(),
-  handler: async (ctx): Promise<boolean> => {
-    const daily = limit(env.GROQ_DAILY_LIMIT, 60, 99);
-    const perMinute = limit(env.GROQ_MINUTE_LIMIT, 2, 2);
-    const perVisitor = Math.min(limit(env.GROQ_VISITOR_DAILY_LIMIT, 15, 99), Math.max(1, daily - 1));
-    if (!daily || !perMinute || !perVisitor) return false;
+// Reserve the daily and rolling allowances together. A wait is advisory:
+// another visitor may take the slot, so the caller must reserve again.
+type Reservation = "reserved" | "asleep" | "busy" | { retryAt: number };
+const maxPerMinute = 3;
 
+export const reserveVision = internalMutation({
+  args: {
+    proof: v.optional(v.object({ caseId: v.id("cases"), checkId: v.string() })),
+    reserveBy: v.optional(v.number()),
+  },
+  handler: async (ctx, { proof, reserveBy }): Promise<Reservation> => {
     const now = Date.now();
+    if (reserveBy !== undefined && now > reserveBy) return "busy";
+    if (proof) {
+      const row = await ctx.db.get(proof.caseId);
+      const pending = row?.story.pendingProof;
+      // The case deadline may pass while a valid on-time submission waits.
+      if (!pending || pending.id !== proof.checkId || now >= proofExpiresAt(pending.submittedAt)) return "busy";
+    }
+    const daily = limit(env.GROQ_DAILY_LIMIT, 60, 99);
+    const perMinute = limit(env.GROQ_MINUTE_LIMIT, maxPerMinute, maxPerMinute);
+    const perVisitor = Math.min(limit(env.GROQ_VISITOR_DAILY_LIMIT, 15, 99), Math.max(1, daily - 1));
+    if (!daily || !perVisitor) return "asleep";
+
     const window = Math.floor(now / day);
     const { ip } = await ctx.meta.getRequestMetadata();
     const key = "visitor:groq:" + await digest(window + ":" + (ip ?? "unknown"));
     const visitor = await ctx.db.query("usage").withIndex("by_key", q => q.eq("key", key)).unique();
-    if (visitor && visitor.count >= perVisitor) return false;
+    if (visitor && visitor.count >= perVisitor) return "asleep";
+    const total = await ctx.db.query("usage").withIndex("by_key", q => q.eq("key", "daily:groq")).unique();
+    const used = total?.window === window ? total.count : 0;
+    if (used >= daily) return "asleep";
+    if (!perMinute) return "busy";
 
-    // Two slots cover the image and text budget. Each slot's window starts at
-    // the call itself so a burst cannot straddle two clock minutes.
-    const slots = await ctx.db.query("usage").withIndex("by_key", q => q.eq("key", "rolling:groq")).take(2);
-    if (slots.filter(slot => slot.window > now - minute).length >= perMinute) return false;
+    const slots = await ctx.db.query("usage").withIndex("by_key", q => q.eq("key", "rolling:groq")).take(maxPerMinute);
+    const active = slots.filter(slot => slot.window > now - minute).sort((a, b) => a.window - b.window);
+    if (active.length >= perMinute) {
+      // Lowering the setting can leave more active slots than the new limit.
+      return { retryAt: active[active.length - perMinute]!.window + minute };
+    }
 
-    // Check all allowances before writing. A denied call spends no slots.
-    if (!await reserve(ctx, "daily:groq", daily, day)) return false;
+    // Groq's 8k/min header had only 2,400 tokens left after a toy and a
+    // proof in quick succession. Spread a third call over at least 20s.
+    if (active.length === 2) {
+      const retryAt = active[0]!.window + 20_000;
+      if (retryAt > now) return { retryAt };
+    }
+
+    if (total) await ctx.db.patch(total._id, { window, count: used + 1 });
+    else await ctx.db.insert("usage", { key: "daily:groq", window, count: 1 });
     const free = slots.find(slot => slot.window <= now - minute);
     if (free) await ctx.db.patch(free._id, { window: now });
     else await ctx.db.insert("usage", { key: "rolling:groq", window: now, count: 1 });
@@ -105,6 +133,6 @@ export const reserveVision = internalMutation({
       const id = await ctx.db.insert("usage", { key, window, count: 1 });
       await ctx.scheduler.runAt((window + 1) * day, internal.usage.clearVisitor, { id });
     }
-    return true;
+    return "reserved";
   },
 });

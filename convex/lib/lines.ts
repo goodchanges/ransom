@@ -8,6 +8,7 @@ export type Scene = readonly Line[];
 export type LineEvent = Exclude<StoryEvent, `tape${number}`>;
 
 export const asleep = "The gang is asleep. Try a sample toy.";
+export const lostGlasses = "The Boss lost his glasses. Send it again in a minute.";
 export const SAMPLE_TAPE_SEED = 0;
 
 const sets = [
@@ -267,7 +268,7 @@ export function lineFor(event: LineEvent, details: Details, seed: number, occurr
   });
   const offset = occurrence % choices.length;
   let text = choices[(seedIndex(seed, choices.length) + offset) % choices.length]!;
-  if (proof?.unavailable && event === "failed") return { speaker: "Boss", text: asleep };
+  if (proof && event === "failed") text = proof.unavailable ? asleep : lostGlasses;
   if (proof?.note && event !== "failed" && event !== "refused") {
     text = `${proof.note.replace(/[.!?]+$/u, "")}. ${text}`;
   }

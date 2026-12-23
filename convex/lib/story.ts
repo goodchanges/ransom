@@ -53,13 +53,14 @@ export type StoryAction =
 type Step = { state: StoryCase; events: StoryEvent[] };
 
 // All times are in milliseconds. Supply one uniform draw in [0, 1).
-export function createCase({ sample, ...details }: CaseDetails & { sample?: boolean }, roll: number): Step {
+export function createCase(details: CaseDetails, roll: number): Step {
   const { startAt, deadlineAt } = details;
   if (!Number.isFinite(startAt) || !Number.isFinite(deadlineAt) || deadlineAt <= startAt) {
     throw new RangeError("The deadline must be after the start.");
   }
   if (!(roll >= 0 && roll < 1)) throw new RangeError("Expected a draw in [0, 1).");
-  const proofObject = sample ? "spoon" : proofObjects[Math.floor(roll * proofObjects.length)]!;
+  const demo = deadlineAt - startAt === durationForCase(true);
+  const proofObject = demo ? "spoon" : proofObjects[Math.floor(roll * proofObjects.length)]!;
   return {
     state: {
       ...details, proofObject, status: "held", tries: 0,

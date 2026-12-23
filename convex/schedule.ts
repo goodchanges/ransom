@@ -41,7 +41,7 @@ export async function saveStep(ctx: MutationCtx, row: Case, step: ReturnType<typ
       const occurrence = occurrences[kind] ?? 0;
       // A check may produce two events, e.g. a rejection and an honour offer.
       // Only the verdict itself carries the observation or recording label.
-      const detail = kind === "failed" ? { unavailable: true } :
+      const detail = kind === "failed" ? { unavailable: proof?.unavailable ?? false } :
         kind === "joined" || kind === "honourOffered" ? undefined : proof;
       const line = lineFor(kind, step.state, row.lineSeed, occurrence, detail);
       occurrences[kind] = occurrence + 1;

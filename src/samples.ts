@@ -24,7 +24,8 @@ export function sampleScene(sample: typeof samples[number], tape: 1 | 2 | 3) {
 }
 
 // These three photos can demonstrate one task. They cannot verify other chores.
-export function supportsSampleProof(chore: string) {
+export function supportsSampleProof(demo: boolean, { chore, proofObject }: { chore: string; proofObject: string }) {
+  if (!demo || proofObject !== "spoon") return false;
   return /^(?:clean|clear|tidy)(?: up)? (?:(?:my|your|the|a) )?desk[.!?]*$/i.test(chore);
 }
 

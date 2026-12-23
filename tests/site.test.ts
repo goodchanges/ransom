@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { tapeScene } from "../convex/lib/lines";
-import { casePath, credentials, forget, lastCase, nextTape, papersPath, remember, tapeNumber, timeLeft,
+import { lostGlasses, tapeScene } from "../convex/lib/lines";
+import { casePath, credentials, forget, lastCase, messageFor, nextTape, papersPath, proofFeedback, remember, tapeNumber, timeLeft,
   type TapeEvent } from "../src/site";
 
 const tapes: TapeEvent[] = ([1, 2, 3] as const).map(number => ({
@@ -54,4 +54,28 @@ it("keeps control of each case in its own browser storage entry, outside both li
   expect(credentials(second.viewToken)).toEqual(second);
   forget(second.viewToken);
   expect(lastCase()).toBeNull();
+});
+
+it("keeps previous rejections out of both panels during a new check", () => {
+  const previous = { sequence: 1, at: 1, kind: "objectMissing", text: "Missing spoon.", speaker: "Boss", recorded: true } as const;
+  expect(proofFeedback([previous], false, 0)).toMatchObject({
+    latest: previous, feedback: previous, heading: "Try again", rejected: true,
+  });
+  expect(proofFeedback([previous], true, 0)).toMatchObject({ latest: undefined, feedback: null });
+  expect(proofFeedback([previous], false, 1)).toMatchObject({ latest: undefined, feedback: null });
+  const aside = { sequence: 2, at: 2, kind: "aside", text: "pancakes", speaker: "Kevin", recorded: false } as const;
+  expect(proofFeedback([previous, aside], true, 0)).toMatchObject({ latest: aside, feedback: null });
+});
+
+it.each([["failed", "Check unavailable"], ["refused", "Photo refused"]] as const)(
+  "presents %s without a rejection heading or style", (kind, heading) => {
+    const message = { sequence: 1, at: 1, kind, text: "No try used.", speaker: "Boss", recorded: false } as const;
+    expect(proofFeedback([message], false, 0)).toEqual({ latest: message, feedback: message, heading, rejected: false });
+  },
+);
+
+it("offers another minute for a throttled photo check", () => {
+  const error = new Error("Too many requests. Try again next minute.");
+  expect(messageFor(error, true)).toBe(lostGlasses);
+  expect(messageFor(error)).toBe("That was a lot of requests. Try again next minute.");
 });

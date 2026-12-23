@@ -74,21 +74,12 @@ export function validatePhoto(bytes: ArrayBuffer): { width: number; height: numb
       // JFIF without an embedded thumbnail.
       if (length !== 16 || data.getUint32(pos + 2) !== 0x4a464946 ||
           data.getUint8(pos + 6) !== 0 || data.getUint16(pos + 14) !== 0) invalid();
-    } else if (marker === 0xe2) {
-      // Chrome canvas includes a single-part ICC profile even for sRGB.
-      const signature = "ICC_PROFILE\0\x01\x01";
-      if (length < 16 + 128 || data.getUint32(pos + 16) !== length - 16 ||
-          data.getUint32(pos + 16 + 36) !== 0x61637370) invalid(); // "acsp"
-      for (let i = 0; i < signature.length; i++) {
-        if (data.getUint8(pos + 2 + i) !== signature.charCodeAt(i)) invalid();
-      }
     } else if (!metadata && (marker !== 0xdd || length !== 4)) {
       invalid();
     }
 
     if (metadata) {
-      // Even valid ICC profiles may carry private tags. Browser canvas
-      // uses sRGB, so the cleaned JPEG needs no embedded profile.
+      // APP2 may contain part of an ICC profile or arbitrary private data.
       // Copy the preceding run only once, even with multiple consecutive tags.
       cleaned ??= new Uint8Array(size);
       cleaned.set(new Uint8Array(bytes, keepFrom, start - keepFrom), kept);

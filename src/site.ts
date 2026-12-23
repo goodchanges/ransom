@@ -1,4 +1,4 @@
-import { asleep } from "../convex/lib/lines";
+import { lostGlasses } from "../convex/lib/lines";
 import type { FunctionReturnType } from "convex/server";
 import type { api } from "../convex/_generated/api";
 
@@ -40,7 +40,7 @@ export function forget(view: string) {
 
 export function messageFor(error: unknown, photoCheck = false) {
   const message = error instanceof Error ? error.message : "";
-  if (message.includes("Too many requests")) return photoCheck ? asleep : "That was a lot of requests. Try again next minute.";
+  if (message.includes("Too many requests")) return photoCheck ? lostGlasses : "That was a lot of requests. Try again next minute.";
   if (message.includes("invalid owner")) return "This case has ended or you no longer have the owner's key.";
   return "That didn’t go through. Check your connection and try again.";
 }
@@ -54,6 +54,19 @@ export function timeLeft(deadline: number, now: number) {
 
 export function isTape(event: CaseEvent): event is TapeEvent {
   return "scene" in event;
+}
+
+// Keep old replies in the chat history, out of both feedback panels while
+// a different photo is waiting. Kevin may still speak during a check.
+export function proofFeedback(events: CaseEvent[], pending: boolean, dismissed: number) {
+  const messages = events.filter(e => !isTape(e));
+  const last = messages.at(-1);
+  const verdict = messages.filter(e => !["opening", "aside", "warning", "joined", "honourOffered"].includes(e.kind)).at(-1);
+  const feedback = !pending && verdict && verdict.sequence > dismissed ? verdict : null;
+  const latest = last === verdict && !feedback ? undefined : last;
+  const rejected = !!feedback && feedback.kind !== "failed" && feedback.kind !== "refused";
+  const heading = rejected ? "Try again" : feedback?.kind === "refused" ? "Photo refused" : "Check unavailable";
+  return { latest, feedback, heading, rejected };
 }
 
 export function tapeNumber(event: TapeEvent) {

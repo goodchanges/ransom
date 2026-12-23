@@ -28,18 +28,19 @@ describe("case setup and timing in milliseconds", () => {
   it("starts held with an opening note, no attempts and no stored loyalty", () => {
     const { state, events } = createCase(details, 0.4);
     expect(state).toMatchObject({
-      ...details, status: "held", proofObject: "mug", tries: 0, pendingProof: null, release: null,
+      ...details, status: "held", proofObject: "spoon", tries: 0, pendingProof: null, release: null,
     });
     expect(state).not.toHaveProperty("loyalty");
     expect(events).toEqual(["opening"]);
   });
 
-  it("uses all six equal intervals and overrides them with a spoon for samples", () => {
+  it("uses all six intervals for real deadlines and always a spoon for a 90-second try", () => {
+    const real = { ...details, deadlineAt: startAt + 3_600_000 };
     const objects = ["spoon", "sock", "mug", "banana", "roll of tape", "playing card"];
     for (const [i, object] of objects.entries()) {
       for (const roll of [i / 6, (i + 0.9999) / 6]) {
-        expect(createCase(details, roll).state.proofObject).toBe(object);
-        expect(createCase({ ...details, sample: true }, roll).state.proofObject).toBe("spoon");
+        expect(createCase(real, roll).state.proofObject).toBe(object);
+        expect(createCase(details, roll).state.proofObject).toBe("spoon");
       }
     }
   });

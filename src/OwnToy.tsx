@@ -4,13 +4,14 @@ import type { FunctionArgs } from "convex/server";
 import { api } from "../convex/_generated/api";
 import { Icon, Logo } from "./Art";
 import { MouthMarker } from "./MouthMarker";
+import { MouthPreview } from "./MouthPreview";
 import type { Mouth } from "./components/tapeScene";
 import { useCaseClock } from "./useCaseClock";
 import { durationForChoice, encodePhoto, positionMouth, timeChoices, toyPrivacy, type TimeChoice } from "./upload";
 import { messageFor } from "./site";
 import "./OwnToy.css";
 
-type CheckedToy = { photo: string; ticket: string; mouth: Mouth; suggestedName: string };
+type CheckedToy = { photo: string; ticket: string; mouth: Mouth; mouthFallback: boolean; suggestedName: string };
 
 export function OwnToy({ connected, starting, start }: {
   connected: boolean; starting: boolean; start: (request: FunctionArgs<typeof api.cases.create>) => Promise<string>;
@@ -83,27 +84,35 @@ export function OwnToy({ connected, starting, start }: {
       }} />
       <button className="action" aria-describedby="toy-privacy" disabled={!connected || checking}
         onClick={() => picker.current?.click()}><Icon name="upload" />Choose toy photo</button>
-      {checking && <p role="status">Checking your photo…</p>}
+      {checking && <p role="status">The Boss is finding his glasses.</p>}
       {error && <p className="notice" role="alert">{error}</p>}
     </main> : <main className="toy-setup">
       <h1 ref={heading} tabIndex={-1}>Put it in writing.</h1>
       <form onSubmit={e => { e.preventDefault(); void submit(e.currentTarget); }}>
         <section className="toy-editor sheet">
           <h2>Where’s the mouth?</h2>
-          <p>Put the yellow line on the mouth. Drag, tap or use the arrow keys.</p>
-          <MouthMarker photo={toy.photo} mouth={toy.mouth} change={mouth => setToy({ ...toy, mouth })} />
-          <label htmlFor="mouth-width">Mouth width</label>
-          <input id="mouth-width" type="range" min="0.01" max="0.4" step="0.001" value={toy.mouth.width}
-            aria-valuetext={(toy.mouth.width * 100).toFixed(1) + "%"}
-            onChange={e => setToy({ ...toy, mouth: positionMouth({ ...toy.mouth, width: Number(e.target.value) }) })} />
-          <button type="button" className="text-action" disabled={starting}
-            onClick={() => { setToy(undefined); setError(""); setChoice(timeChoices[0]); }}>Choose another photo</button>
+          <p>{toy.mouthFallback
+            ? <strong role="status">We couldn't find the mouth. Tap it.</strong>
+            : "Put the yellow line on the mouth."}<br />Drag, tap or use the arrow keys.</p>
+          <MouthMarker photo={toy.photo} mouth={toy.mouth}
+            change={mouth => setToy({ ...toy, mouth, mouthFallback: false })} />
+          <div className="mouth-controls">
+            <div>
+              <label htmlFor="mouth-width">Mouth width</label>
+              <input id="mouth-width" type="range" min="0.01" max="0.4" step="0.001" value={toy.mouth.width}
+                aria-valuetext={(toy.mouth.width * 100).toFixed(1) + "%"}
+                onChange={e => setToy({ ...toy, mouth: positionMouth({ ...toy.mouth, width: Number(e.target.value) }) })} />
+              <button type="button" className="text-action" disabled={starting}
+                onClick={() => { setToy(undefined); setError(""); setChoice(timeChoices[0]); }}>Choose another photo</button>
+            </div>
+            <MouthPreview photo={toy.photo} mouth={toy.mouth} />
+          </div>
         </section>
         <div className="toy-details">
           <label htmlFor="toy-name">Toy name</label>
           <input id="toy-name" name="toyName" defaultValue={toy.suggestedName} required maxLength={48} />
           <label htmlFor="chore">Chore</label>
-          <input id="chore" name="chore" placeholder="Clean my desk" required maxLength={160} />
+          <input id="chore" name="chore" defaultValue="Clean my desk" required maxLength={160} />
           <fieldset>
             <legend>How much time do you need?</legend>
             <div className="time-choices">{timeChoices.map(option =>

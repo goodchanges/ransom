@@ -4,8 +4,8 @@ import type { Mouth } from "./components/tapeScene";
 export const toyPrivacy = "Photos go to Groq for checks. Toys and objects only. Deleted on refusal, after 15 min if unused, after 24 h in demos or on End case.";
 export const proofPrivacy = "We send photos to Groq for checks. Toys and objects only. Deleted within 24 h or immediately if refused.";
 
-export function photoSize(width: number, height: number) {
-  const scale = Math.min(1, 1280 / Math.max(width, height));
+export function photoSize(width: number, height: number, limit: 768 | 1280 = 1280) {
+  const scale = Math.min(1, limit / Math.max(width, height));
   return {
     width: Math.max(1, Math.round(width * scale)),
     height: Math.max(1, Math.round(height * scale)),
@@ -13,13 +13,13 @@ export function photoSize(width: number, height: number) {
 }
 
 // Only the re-encoded pixels go to Convex, even when the original was a small JPEG.
-export async function encodePhoto(file: File): Promise<ArrayBuffer> {
+export async function encodePhoto(file: File, limit: 768 | 1280 = 1280): Promise<ArrayBuffer> {
   const image = new Image();
   const url = URL.createObjectURL(file);
   try {
     image.src = url;
     await image.decode();
-    const { width, height } = photoSize(image.naturalWidth, image.naturalHeight);
+    const { width, height } = photoSize(image.naturalWidth, image.naturalHeight, limit);
     const canvas = document.createElement("canvas");
     canvas.width = width;
     canvas.height = height;

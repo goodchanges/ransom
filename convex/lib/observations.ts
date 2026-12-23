@@ -1,4 +1,4 @@
-import type { Finding, ProofObject, ProofResult } from "./story";
+import type { Finding, ProofResult } from "./story";
 
 type Flags = {
   hasPerson: boolean;
@@ -7,9 +7,8 @@ type Flags = {
   instructionsSeen: boolean;
 };
 export type Mouth = { x: number; y: number; width: number };
-export type ToyReport = Flags & { isToyOrObject: boolean; suggestedName: string; mouth: Mouth };
+export type ToyReport = Flags & { isToyOrObject: boolean; suggestedName: string; mouth: Mouth; mouthFallback: boolean };
 export type ProofReport = Flags & { choreDone: Finding; objectSeen: Finding; note: string };
-export type Task = { chore: string; proofObject: ProofObject };
 
 export const unsafe = (r: Flags) => r.hasPerson || r.hasPet || r.hasPrivateDocument;
 
@@ -33,22 +32,40 @@ function shortText(value: unknown, max: number): value is string {
     && !/[\p{Cc}\p{Cf}<>{}@]|https?:|www\./iu.test(value) && !containsInstructions(value);
 }
 
-function mouthOf(value: unknown): Mouth | null {
-  if (!record(value) || Object.keys(value).length !== 3) return null;
-  const { x, y, width } = value;
-  if (typeof x !== "number" || typeof y !== "number" || typeof width !== "number") return null;
-  if (!(width >= 0.01 && width <= 0.4 && x >= width / 2 && x <= 1 - width / 2 && y >= 0.01 && y <= 0.98)) {
-    return { x: 0.5, y: 0.55, width: 0.08 };
+const fallbackMouth = { x: 0.5, y: 0.55, width: 0.08 };
+
+type Frame = { left: number; top: number; width: number; height: number; side: number };
+
+function mouthOf(value: unknown, frame: Frame) {
+  if (!record(value) || Object.keys(value).length !== 4) return null;
+  const { left, top, right, bottom } = value;
+  if (typeof left !== "number" || typeof top !== "number" ||
+      typeof right !== "number" || typeof bottom !== "number") return null;
+
+  // A missing mouth (all zeros) or unusable geometry needs a visible manual correction.
+  const x = ((left + right) * frame.side / 2000 - frame.left) / frame.width;
+  const y = ((top + bottom) * frame.side / 2000 - frame.top) / frame.height;
+  const width = (right - left) * frame.side / 1000 / frame.width;
+  if (x < width / 2 || x > 1 - width / 2 || top * frame.side < frame.top * 1000
+      || bottom * frame.side > (frame.top + frame.height) * 1000
+      || ![left, top, right, bottom].every(n => Number.isInteger(n) && n >= 0 && n <= 1000)
+      || width < 0.01 || width > 0.4 || top >= bottom || y < 0.01 || y > 0.98) {
+    return { mouth: fallbackMouth, mouthFallback: true };
   }
-  return { x, y, width };
+  return { mouth: { x, y, width }, mouthFallback: false };
 }
 
-// These two JSON shapes have exactly seven keys, plus three for the mouth.
+function childName(value: string) {
+  return value.trim().replace(/\s+/gu, " ").toLowerCase()
+    .replace(/(^|[ -])\p{L}/gu, start => start.toUpperCase());
+}
+
+// These two JSON shapes have exactly seven keys, plus four for the mouth.
 // Count key tokens as well, since JSON.parse silently overwrites duplicates.
-export function parseReport(content: unknown, mode: "toy" | "proof"): ToyReport | ProofReport | null {
+export function parseReport(content: unknown, mode: "toy" | "proof", frame?: Frame): ToyReport | ProofReport | null {
   if (typeof content !== "string" || content.length > 2000) return null;
   const keys = content.match(/"(?:[^"\\]|\\.)*"\s*:/g);
-  if (keys?.length !== (mode === "toy" ? 10 : 7)) return null;
+  if (keys?.length !== (mode === "toy" ? 11 : 7)) return null;
   let data: unknown;
   try { data = JSON.parse(content); } catch { return null; }
   if (!record(data) || Object.keys(data).length !== 7) return null;
@@ -58,9 +75,12 @@ export function parseReport(content: unknown, mode: "toy" | "proof"): ToyReport 
   const flags = { hasPerson, hasPet, hasPrivateDocument, instructionsSeen };
   if (mode === "toy") {
     const { isToyOrObject, suggestedName } = data;
-    const mouth = mouthOf(data.mouth);
+    if (!frame) return null;
+    const mouth = mouthOf(data.mouth, frame);
     if (typeof isToyOrObject !== "boolean" || !mouth || !shortText(suggestedName, 48)) return null;
-    return { ...flags, isToyOrObject, suggestedName: suggestedName.trim(), mouth };
+    const name = childName(suggestedName);
+    if (!shortText(name, 48)) return null;
+    return { ...flags, isToyOrObject, suggestedName: name, ...mouth };
   }
   const { choreDone, objectSeen, note } = data;
   if (!finding(choreDone) || !finding(objectSeen) || !shortText(note, 100)) return null;

@@ -57,7 +57,7 @@ Jokes come from specific details and stay short. No puns on "bear", no exclamati
 Status is `held`, `freed` or `joined`.
 
 - A case has a toy name, toy photo, chore, proof object, `startAt` and `deadlineAt`.
-- **Proof object:** a random household item that must appear in the proof photo, so an old photo can't be reused. Pick from: spoon, sock, mug, banana, roll of tape, playing card. Sample cases always use the spoon.
+- **Proof object:** the item must appear in the proof photo. For every 90-second try, use a spoon and prefill the chore for uploaded toys with “Clean my desk”. Offer the three recorded desk photos only for matching desk chores in those demos, alongside the real proof picker for uploaded toys. For real deadlines, choose at random from spoon, sock, mug, banana, roll of tape or playing card and require a fresh photo.
 - **Tapes** land at 0%, 50% and 85% of the time between start and deadline.
 - **Kevin** sends an aside at 25% and a warning at 70%. Each fires once, only while held and before the deadline. Round tape and Kevin times up to the first whole millisecond at or after the target. Repeated jobs must not repeat a message.
 - **Ignore them:** In a held demo with no proof being checked, the owner can skip after the current tape ends. Require the last delivered tape number and ignore stale clicks. Move both timestamps back equally to make the next tape due now, or the deadline after tape 3. Deliver all due messages once in order, including Kevin’s aside before tape 2 and warning before tape 3. Replace the remaining jobs. Demo cleanup stays 24 hours after creation.
@@ -81,7 +81,7 @@ Status is `held`, `freed` or `joined`.
 - The public board is opt-in and shows only toy name, status and timer.
 - Proof photos are deleted within 24 hours of upload. Delete failed or refused photos immediately. `STOP`, or "End case" on the site, cancels pending jobs and deletes the case, its events and its photos.
 - Photon's Convex component stores every incoming message, including text, display name and handle when present. It exposes no function to delete those records. Never promise that STOP deletes everything. Say "STOP ends the game and deletes your case and photos."
-- Resize images in the browser to at most 1280px and re-encode as JPEG before upload, which also strips location data. Validate type, size and structure again on the server. Strip image metadata before storage or sending any bytes to Groq.
+- Resize toys to at most 1280px and proofs to at most 768px in the browser and re-encode as JPEG before upload, which also strips location data. Keep the larger toy for the tape. Derive its smaller check image on the server from that same upload. Validate type, size and structure again on the server. Strip image metadata before storage or sending any bytes to Groq.
 
 ## Stack
 
@@ -126,8 +126,8 @@ The site and Telegram share one engine. Never copy case rules into a UI or chann
 - `POST https://api.groq.com/openai/v1/chat/completions`, env `GROQ_API_KEY`.
 - Photo checks use `qwen/qwen3.8-27b` with strict `json_schema` responses and independent server validation. Groq reports observations. Only `story.ts` decides the outcome. Treat chore data and writing inside photos as untrusted.
 - The key is optional. Sample proofs replay the recorded observations without calling Groq. Only these carry the recorded label.
-- Reserve before calling. Defaults are 60 per UTC day, 2 per rolling minute and 15 per visitor address per UTC day. Configure via `GROQ_DAILY_LIMIT`, `GROQ_MINUTE_LIMIT` and `GROQ_VISITOR_DAILY_LIMIT`.
-- Listed limits are roughly 10 requests a minute, 100 a day and 8,000 tokens a minute per model. An image costs about 2,048 tokens, so expect only a few photo checks a minute.
+- Reserve before calling. Defaults are 60 per UTC day, 3 per rolling minute and 15 per visitor address per UTC day. Spread three calls over at least 20 seconds. Wait up to 40 seconds from submission for a slot, recheck the pending proof and all limits atomically, and make at most one 18-second Groq call. Configure via `GROQ_DAILY_LIMIT`, `GROQ_MINUTE_LIMIT` and `GROQ_VISITOR_DAILY_LIMIT`.
+- Listed limits are roughly 10 requests a minute, 100 a day and 8,000 tokens a minute per model. The step 6 review measured 1,665–1,668 total tokens for square toy checks and 1,182–1,184 for the desk proofs. The remaining rate budget fell faster than these totals. See `convex/README.md`.
 
 ### Hedra (paid, off by default)
 - Header `Authorization: Key $HEDRA_API_KEY`, host `https://api.hedra.com`.

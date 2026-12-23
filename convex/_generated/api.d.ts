@@ -12,6 +12,7 @@ import type * as agent from "../agent.js";
 import type * as cases from "../cases.js";
 import type * as clock from "../clock.js";
 import type * as http from "../http.js";
+import type * as lib_checkImage from "../lib/checkImage.js";
 import type * as lib_lines from "../lib/lines.js";
 import type * as lib_observations from "../lib/observations.js";
 import type * as lib_photo from "../lib/photo.js";
@@ -32,6 +33,7 @@ declare const fullApi: ApiFromModules<{
   cases: typeof cases;
   clock: typeof clock;
   http: typeof http;
+  "lib/checkImage": typeof lib_checkImage;
   "lib/lines": typeof lib_lines;
   "lib/observations": typeof lib_observations;
   "lib/photo": typeof lib_photo;
