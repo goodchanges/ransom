@@ -60,6 +60,7 @@ Status is `held`, `freed` or `joined`.
 - Release papers use a third token, created only when the owner chooses to share.
 - The public board is opt-in and shows only toy name, status and timer.
 - Proof photos are deleted 24 hours after upload. `STOP`, or "End case" on the site, cancels pending jobs and deletes the case, its events and its photos.
+- Photon's Convex component stores every incoming message, including text, display name and handle when present. It exposes no function to delete those records. Never promise that STOP deletes everything. Say "STOP ends the game and deletes your case and photos."
 - Resize images in the browser to at most 1280px and re-encode as JPEG before upload, which also strips location data. Validate type and size again on the server.
 
 ## Stack
@@ -97,7 +98,9 @@ The site and Telegram share one engine. Never copy case rules into a UI or chann
 - The person must message the bot first.
 - Telegram through Photon has no reactions and no read receipts. Typing lasts about 5 seconds.
 - Download a photo: `GET https://api.photon.codes/v1/projects/{projectId}/attachments/{attachmentId}/content` with `Authorization: Bearer <key>`. It may answer `ATTACHMENT_NOT_READY` with `Retry-After`.
-- Not documented: the shape of an incoming photo message, and whether `t.me/<bot>?start=CODE` delivers the code. Find out from a real message.
+- A Telegram photo has `content.attachmentId`. If captioned, read `content.metadata.caption.text`.
+- A `t.me/<bot>?start=CODE` link arrives as plain text `/start CODE` in `content.text`.
+- The Telegram web link in step 2 was tappable and showed no preview. Write links so they make sense without a preview. See `docs/photon-findings.md`.
 
 ### Groq
 - `POST https://api.groq.com/openai/v1/chat/completions`, env `GROQ_API_KEY`.
