@@ -13,7 +13,7 @@
 - **Auth:** Other
 - **AI models:** none
 - **Started:** 2026-12-23T15:01:35Z
-- **Last updated:** 2026-12-23T18:16:31Z
+- **Last updated:** 2026-12-23T18:42:06Z
 
 ## Partner evidence
 
@@ -89,3 +89,10 @@ Pick a toy to start a 90-second case. The site follows live Convex events, prote
 A server clock keeps the countdown and loyalty meter in sync (`convex/clock.ts`, `src/useCaseClock.ts`). A missed deadline earns a membership card. Win the toy back, share release papers or print them (`src/Endings.tsx`).
 Chrome at 1366px and 360px passed both two-minute clock offsets, two-window updates, two rejections followed by release, and joining then winning back. The three sample verdicts are still scripted fixtures.
 All 168 tests, type checking and the production build passed. The built site was checked locally.
+
+### 2026-12-23 - d3662cc
+
+Demo owners can choose “Ignore them” after each tape. Convex delivers Kevin’s messages in order, shifts the remaining jobs and keeps cleanup tied to creation (`convex/lib/story.ts`, `convex/schedule.ts`).
+Early winners can play missed tapes under “Kevin kept filming” without changing the case (`src/Endings.tsx`). The home page plays pancakes. Phones show the latest message above the job.
+Chrome at 1366×768 and 360×740 passed early release with both missed tapes, skipping to membership and winning back, and two rejections. All three photos stayed visible with the verdict for every toy.
+All 192 tests, type checking and the production build passed. A separate Chrome check confirmed that speech ending without starting falls back to silent playback at normal speed.
