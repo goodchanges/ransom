@@ -7,17 +7,18 @@
 - **Repo:** none
 - **Frontend:** not deployed
 - **Convex deployment:** unknown
-- **Components:** none
-- **Partner stack:** convex
-- **Convex features:** React client and provider
+- **Components:** @photon-ai/convex
+- **Partner stack:** convex, photon
+- **Convex features:** React client and provider, HTTP actions, internal actions, scheduled functions, file storage, registered component
 - **Auth:** none
 - **AI models:** none
 - **Started:** 2026-12-23T15:01:35Z
-- **Last updated:** 2026-12-23T15:19:57Z
+- **Last updated:** 2026-12-23T15:55:55Z
 
 ## Partner evidence
 
-- **Convex:** The React entry point sets up the Convex client and provider when a development URL is configured (`src/main.tsx`).
+- **Convex:** The React app uses the provider. The development experiment uses HTTP actions, scheduled functions and temporary file storage (`src/main.tsx`, `convex/http.ts`, `convex/agent.ts`).
+- **Photon:** Received live Telegram messages, downloaded photos and sent an echo and a scheduled follow-up on development (`convex/convex.config.ts`, `convex/photon.ts`, `convex/http.ts`, `convex/agent.ts`).
 
 ## Log
 
@@ -35,3 +36,14 @@ The case rules now expire stalled photo checks after 60 seconds without using a 
 Reworked the Boss's chore wording, varied repeat messages and expanded all six tape stories (`convex/lib/lines.ts`).
 Converted six AI-generated samples to 1280 × 720 JPEGs under 300 KB each, keeping the watermarks visible (`public/samples/`).
 All 94 tests passed. A separate check exercised 200,000 timed events across 40,000 case durations in the pure engine.
+
+### 2026-12-23 - 15422d9
+
+Fixed the Boss's wording for unfamiliar verbs and noun phrases. The four regression examples passed in every line that uses the chore.
+
+### 2026-12-23 - c3ebb5f
+
+Verified the Telegram echo, start link and two real photo downloads through Photon on Convex development.
+Both images were stored, read back and deleted. The caption arrived in the attachment metadata.
+Photon recorded the scheduled send about a minute after the echo. The tester received a tappable link without a preview and described it as appearing immediately.
+Removed temporary structure logging and updated development. All 104 tests passed. Retry behaviour was tested locally (`docs/photon-findings.md`, `tests/agent.test.ts`).
