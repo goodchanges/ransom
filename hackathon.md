@@ -13,7 +13,7 @@
 - **Auth:** none
 - **AI models:** none
 - **Started:** 2026-12-23T15:01:35Z
-- **Last updated:** 2026-12-23T15:55:55Z
+- **Last updated:** 2026-12-23T16:21:41Z
 
 ## Partner evidence
 
@@ -47,3 +47,10 @@ Verified the Telegram echo, start link and two real photo downloads through Phot
 Both images were stored, read back and deleted. The caption arrived in the attachment metadata.
 Photon recorded the scheduled send about a minute after the echo. The tester received a tappable link without a preview and described it as appearing immediately.
 Removed temporary structure logging and updated development. All 104 tests passed. Retry behaviour was tested locally (`docs/photon-findings.md`, `tests/agent.test.ts`).
+
+### 2026-12-23 - c9e8caa
+
+Animated a cut-out chin from the toy photo and timed the captions to its words (`src/components/TapePlayer.tsx`, `src/components/tapeTiming.ts`).
+The development lab edits all three sample toys. The production build excludes it (`src/TapeLab.tsx`, `src/samples.ts`).
+Played all nine sample tapes in Chrome at 1366px and 360px. Each finished in 7.26 to 8.42 seconds and replayed.
+Checked reduced motion, off-screen pausing, browser speech and video fallback with a local test clip. All 113 tests passed.
