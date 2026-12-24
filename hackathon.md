@@ -13,7 +13,7 @@
 - **Auth:** Other
 - **AI models:** qwen/qwen3.8-27b
 - **Started:** 2026-12-23T15:01:35Z
-- **Last updated:** 2026-12-24T06:09:16Z
+- **Last updated:** 2026-12-24T06:25:33Z
 
 ## Partner evidence
 
@@ -120,3 +120,10 @@ Convex static hosting served the development site. Chrome checked the Telegram b
 Photon marked all 15 game messages sent. Kevin’s aside went out 224.764 seconds after opening and tape 2 at 450.495 seconds. The tester reported no duplicates. Phone receipt times and tape 1 playback remain unconfirmed (`docs/photon-findings.md`).
 Both sample desk photos failed the banana requirement. HONOUR freed the toy. STOP closed the old link. Fresh camera photos and a release by photo remain untested on Telegram.
 The phone test exposed a combined reply saved as a toy name. The bot now quotes the suggestion and asks again for a standalone confirmation or a name. All 307 tests, type checking and the production build passed. Only development was updated.
+
+### 2026-12-24 - 3d016ba
+
+Telegram players can send DEMO for a 90-second spoon case and reply 1, 2 or 3 for the site's recorded desk verdicts. The bot prepares the teddy before starting the clock and checks the previous Photon send to keep reminders in order (`convex/telegramDemo.ts`, `convex/telegramDelivery.ts`).
+Punctuated commands work throughout setup and play. The bot handles conversational name replies, more deadline formats, Kevin labels and exhausted photo allowances (`convex/agent.ts`, `convex/lib/telegramTime.ts`).
+Simulated games used zero Groq calls for the numbered choices. Tests covered slow uploads, out-of-order jobs, STOP, joining, winning back and 24-hour cleanup. All 350 tests, type checking and the build passed.
+Development was updated. Chrome verified the hosted teddy, Telegram button and case route at 360×740 and 1366×768. The three-minute demo phone test is pending (`docs/telegram-test.md`).
