@@ -3,22 +3,22 @@
 - **Project:** Ransom
 - **Event:** Build Break
 - **What it does:** A chore game where a toy joins a gang if time runs out and can still be won back with proof.
-- **Live app:** not deployed
+- **Live app:** https://mild-civet-131.convex.site
 - **Repo:** none
 - **Frontend:** Convex static hosting
-- **Convex deployment:** unknown
+- **Convex deployment:** https://mild-civet-131.convex.cloud
 - **Components:** @photon-ai/convex, @convex-dev/static-hosting
 - **Partner stack:** convex, photon
 - **Convex features:** schema, indexes, live queries, mutations, scheduled functions, file storage, HTTP actions, actions, internal actions, React client, static hosting, registered components
 - **Auth:** Other
 - **AI models:** qwen/qwen3.8-27b
 - **Started:** 2026-12-23T15:01:35Z
-- **Last updated:** 2026-12-24T06:48:57Z
+- **Last updated:** 2026-12-24T07:11:21Z
 
 ## Partner evidence
 
-- **Convex:** The development site serves case links and uses indexed live queries, atomic mutations, scheduled story changes and file storage (`convex/http.ts`, `convex/cases.ts`, `convex/schedule.ts`).
-- **Photon:** A private Telegram game received photos, sent captioned toy pictures and delivered scheduled notes through the component outbox (`convex/photon.ts`, `convex/agent.ts`, `convex/lib/photonUpload.ts`, `convex/telegramDelivery.ts`).
+- **Convex:** The production site serves case links and uses indexed live queries, atomic mutations, scheduled story changes and file storage (`convex/http.ts`, `convex/cases.ts`, `convex/schedule.ts`).
+- **Photon:** Production delivers the Telegram demo and scheduled pictures. A private development game received photos, sent captioned toy pictures and delivered scheduled notes through the component outbox (`convex/photon.ts`, `convex/agent.ts`, `convex/lib/photonUpload.ts`, `convex/telegramDelivery.ts`).
 
 ## Log
 
@@ -135,3 +135,7 @@ A first Telegram DEMO sends the game and privacy notice before the short ransom 
 The site puts Telegram in the header, includes small desk previews, labels the proof choices and names each skip action. Chat players get a return link. The full recorded observations remain in the case history.
 Chrome exercised the local launch build with a development backend. At 360×740 two rejected samples preceded an on-time release. At 1366×768 all tapes played and the joined toy was won back. Both read-only views passed and the test cases were deleted.
 All 361 tests, type checking and the build passed. A local review covered public functions, dependencies and 31 earlier commits. The heuristic scan found no likely secrets. See `docs/production.md` for scope and limitations.
+
+Production launched through `npx @convex-dev/static-hosting deploy`. The public script matched the build. Chrome used the production Convex connection at 360×740 and 1366×768. Both runs verified the Telegram button and the read-only case view. The phone run freed the toy after two rejections. The desktop run watched all three tapes, skipped ahead to membership and won the toy back. Both test cases and their events were gone after End case.
+The hosted teddy matched the bundled file. An unsigned POST to `/photon/webhook` returned HTTP 401. Daily photo budgets were set to 10 on development and 85 on production.
+Only the production Photon destination was enabled. The phone tester confirmed that the introduction and pictures arrived in order without duplicates, tape 1 played, and STOP expired the link. The outbox showed one reply to one STATUS, membership at 90 seconds and a recorded win-back after reply 3. All six case links used the live site. Development received and sent nothing during the test. Production used zero Groq checks. A fresh camera photo still needs a live acceptance test. See `docs/photon-findings.md` for timings.

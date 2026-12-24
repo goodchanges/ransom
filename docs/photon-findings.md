@@ -219,3 +219,37 @@ game clock starts a little earlier, at case creation.
 The daily Groq count was still three. No Telegram cases or channels
 remained after STOP. This win-back used a recorded proof. Acceptance
 of a fresh camera photo in Telegram remains untested.
+
+## Production demo, 2026-12-24
+
+The tester confirmed that only the production destination was enabled.
+The introduction and pictures arrived in order without duplicates.
+Tape 1 played on the phone. The link showed an expired case after STOP.
+The outbox showed no further sends for at least 71 seconds.
+
+The production deployment received four inputs. One STATUS produced one
+reply on its turn. The scheduled Kevin message followed 0.3 seconds later.
+During the same window development had zero incoming messages and zero
+outgoing messages. All six links in the production outbox pointed to
+`mild-civet-131.convex.site`.
+
+Photon marked all ten sends successful on their first attempt. Times are
+seconds from the opening outbox send, rounded to tenths. Phone delivery
+can take longer. The player chose when to reply after membership.
+
+| Event | Seconds | Format |
+|---|---:|---|
+| Game, privacy and STOP introduction | −0.8 | Text |
+| Opening note, tape link and three choices | 0 | Picture |
+| STATUS reply | 22.1 | Text |
+| Kevin’s aside | 22.4 | Text |
+| Tape 2 | 44.9 | Picture |
+| Kevin’s warning | 62.9 | Text |
+| Tape 3 | 76.4 | Picture |
+| Joined the gang | 90.0 | Picture |
+| Recorded win-back after reply 3 | 249.8 | Picture |
+| STOP acknowledgement | 284.4 | Text |
+
+After STOP the app held no cases, channels, events, checked toys or
+proof photos. Photon keeps its own message records. Production used
+zero Groq checks. Accepting a fresh Telegram photo remains untested.
