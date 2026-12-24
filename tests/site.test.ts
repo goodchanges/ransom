@@ -1,8 +1,26 @@
+import { readFileSync } from "node:fs";
+import { validatePhoto } from "../convex/lib/photo";
 import { afterEach, expect, it, vi } from "vitest";
 import { sampleProofs, verdictLine } from "../src/samples";
 import { lostGlasses, tapeScene } from "../convex/lib/lines";
 import { casePath, credentials, forget, lastCase, messageFor, nextTape, papersPath, proofFeedback, remember, tapeNumber, timeLeft,
   type TapeEvent } from "../src/site";
+
+it("provides the same public 1200×630 preview to both crawlers before JavaScript runs", () => {
+  const html = readFileSync("index.html", "utf8");
+  const tags = new Map(Array.from(html.matchAll(/<meta (?:property|name)="([^"]+)" content="([^"]+)"/g),
+    ([, key, value]) => [key, value] as const));
+  expect(tags.get("twitter:card")).toBe("summary_large_image");
+  for (const field of ["title", "description", "image", "image:alt"]) {
+    expect(tags.get("og:" + field)).toBeTruthy();
+    expect(tags.get("twitter:" + field)).toBe(tags.get("og:" + field));
+  }
+  const image = new URL(tags.get("og:image")!);
+  expect(image.origin).toBe("https://mild-civet-131.convex.site");
+  const { width, height } = validatePhoto(new Uint8Array(readFileSync("public" + image.pathname)).buffer);
+  expect([width, height]).toEqual([1200, 630]);
+  expect([tags.get("og:image:width"), tags.get("og:image:height")]).toEqual([String(width), String(height)]);
+});
 
 it("keeps recorded observations in history while the short verdict delivers the line", () => {
   for (const { report } of Object.values(sampleProofs)) {

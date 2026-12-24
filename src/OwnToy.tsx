@@ -123,7 +123,7 @@ export function OwnToy({ connected, starting, start }: {
               </label>)}
             </div>
           </fieldset>
-          {choice === timeChoices[0] && <p>Skip the wait with “Ignore them” after each tape.</p>}
+          {choice === timeChoices[0] && <p>When a tape ends, you can skip to the next one. After tape 3, “Let them join” skips to the deadline.</p>}
           {choice === "Tonight" || choice === "Tomorrow" ? <p>
             {durationForChoice(choice, now) ? "Due at the end of the day, at your local midnight." : "Too late for tonight. Pick another time."}
           </p> : null}

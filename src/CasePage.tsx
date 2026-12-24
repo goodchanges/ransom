@@ -66,9 +66,6 @@ function showChat() {
 type Sample = typeof proofs[number][0];
 
 declare const __DESK_PREVIEWS__: Record<Sample, string>;
-const labels: Record<Sample, string> = {
-  "proof-messy": "Messy desk", "proof-no-spoon": "Tidy, no spoon", "proof-clean": "Tidy + spoon",
-};
 
 function Proof({ data, disabled, send, skip, playing }: {
   playing?: number;
@@ -90,7 +87,7 @@ function Proof({ data, disabled, send, skip, playing }: {
     {recorded && <div className="photo-strip">{proofs.map(([id, file, description]) =>
       <button key={id} disabled={disabled} onClick={() => send(id)} title={file} aria-label={`Send proof: ${file}. ${description}. Recorded verdict.`}>
         <img src={__DESK_PREVIEWS__[id]} alt="" />
-        <span>{labels[id]}<Icon name="arrow" /></span>
+        <span>{file}<Icon name="arrow" /></span>
       </button>)}</div>}
     {(!recorded || data.frameWidth === undefined) && <div className="real-proof">
       <p id="proof-privacy">{proofPrivacy}</p>
