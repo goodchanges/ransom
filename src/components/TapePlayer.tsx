@@ -211,24 +211,15 @@ function Recording({ photo, mouth, scene, tapeNumber, videoUrl, frameWidth, onEn
         <span className="transcript">{sceneText(scene)}</span>
       </div>
       <div className="transport">
-        <button type="button" onClick={togglePlay} aria-label={ended ? "Play again" : paused ? "Play" : "Pause"}>
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            {ended ? <path fill="none" stroke="currentColor" strokeWidth="2.5" d="M4 5v6h6M4 11a8.3 8.3 0 1 1 2 7" />
-              : <path d={paused ? "M6 3v18l15-9z" : "M5 4h5v16H5zM14 4h5v16h-5z"} />}
-          </svg>
-          {ended && "Play again"}
+        <button type="button" onClick={togglePlay}>
+          {ended ? "Play again" : paused ? "Play" : "Pause"}
         </button>
         <input aria-label="Tape position" type="range" min="0" max={duration} value={Math.round(ms)}
           aria-valuetext={`${(displayTime / 1000).toFixed(1)} of ${(displayLength / 1000).toFixed(1)} seconds`}
-          style={{ backgroundSize: `${100 * ms / duration}% 4px, 100% 4px` }}
+          style={{ backgroundSize: `${100 * ms / duration}% 2px, 100% 2px` }}
           onChange={e => { setPaused(true); seek(Number(e.target.value)); }} />
         {(canSpeak || useVideo) && (
           <button type="button" onClick={toggleSound}>
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M2 9h4l6-5v16l-6-5H2z"/>
-              <path fill="none" stroke="currentColor" strokeWidth="2"
-                d={sound ? "M15 8q4 4 0 8M18 5q7 7 0 14" : "m16 9 6 6m0-6-6 6"} />
-            </svg>
             {sound ? "Turn off sound" : "Turn on sound"}
           </button>
         )}

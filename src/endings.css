@@ -1,0 +1,175 @@
+/* A photo keeps its original aspect ratio. Only the bundled offers get cut out. */
+.toy-portrait {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  align-content: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 14px;
+}
+.toy-portrait .cut { display: block; width: 100%; height: var(--portrait-height); }
+.toy-portrait > img {
+  display: block;
+  max-width: 100%;
+  max-height: var(--portrait-height);
+  border: 6px solid var(--white);
+}
+.barcode {
+  display: block;
+  color: var(--ink);
+  background: var(--white);
+}
+
+/* ID-1 card. All dimensions scale together with the available column. */
+.club {
+  width: min(100%, 536px);
+  margin: 0 auto;
+  container-type: inline-size;
+}
+.membership {
+  width: 100%;
+  aspect-ratio: 85.6 / 53.98;
+  border-radius: 3.7cqw;
+  display: grid;
+  grid-template-rows: 12cqw 1fr 8.5cqw;
+  background: var(--red);
+  color: var(--white);
+}
+.club-name, .club-foot {
+  display: flex;
+  align-items: center;
+  padding-inline: 4cqw;
+  font-weight: 750;
+}
+.club-name { gap: 1.5cqw; font-size: 4.8cqw; }
+.club-name img { width: 7.8cqw; height: auto; }
+.club-name strong { margin-left: auto; font-size: 8cqw; line-height: 1; }
+.club-info {
+  display: grid;
+  grid-template-columns: 36% minmax(0, 1fr);
+  align-items: center;
+  gap: 4cqw;
+  padding: 0 5cqw 2cqw;
+}
+.club-info .toy-portrait {
+  --portrait-height: 34cqw;
+  gap: 1cqw;
+  font-size: max(12px, 3cqw);
+  line-height: 1.2;
+  text-align: center;
+}
+.club-info .toy-portrait > img { border-width: 1cqw; }
+.member { grid-column: 2; }
+.member h2 {
+  font-size: 10cqw;
+  line-height: 1.07;
+  margin: 0;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.member h2.medium { font-size: 6.7cqw; }
+.member h2.long { font-size: 4.3cqw; }
+.member p { font-size: max(12px, 3.5cqw); line-height: 1.15; margin: 1.5cqw 0 2.6cqw; }
+.member .barcode { width: 96%; height: 8cqw; padding: 1cqw 2cqw; }
+.club-foot {
+  justify-content: space-between;
+  border-radius: 0 0 3.7cqw 3.7cqw;
+  background: var(--white);
+  color: var(--ink);
+  font-size: max(12px, 3.6cqw);
+  font-weight: 500;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .membership.joining { animation: slap-down 220ms ease-out; }
+  @keyframes slap-down {
+    from { transform: translateY(-8%) scale(1.06); }
+    68% { transform: scale(.985); }
+    to { transform: none; }
+  }
+}
+
+/* The final offer. */
+.release { background: var(--yellow); }
+.release-offer {
+  display: grid;
+  grid-template-columns: minmax(0, 43fr) minmax(0, 57fr);
+  align-items: center;
+  gap: clamp(28px, 4vw, 64px);
+  padding: clamp(28px, 3vw, 52px) 0;
+}
+.release-offer .toy-portrait { --portrait-height: clamp(270px, 31vw, 420px); }
+.release-copy { grid-column: 2; overflow-wrap: anywhere; }
+.release-copy h1 {
+  font-size: clamp(58px, 7.6vw, 108px);
+  line-height: .98;
+  margin: 9px 0 18px;
+  text-wrap: balance;
+}
+.release-copy h1.long { font-size: clamp(36px, 5vw, 68px); }
+.release-copy p { line-height: 1.25; }
+.release-copy b.big { font-size: clamp(28px, 3vw, 44px); line-height: 1; }
+.release-copy b.long { font-size: clamp(23px, 2vw, 32px); line-height: 1.08; }
+.release-copy .actions { margin-top: 24px; }
+.outtake-controls, .release-notes blockquote > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.release-notes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px 5%;
+  padding: 32px 0;
+}
+.release-notes blockquote {
+  flex: 1 1 46%;
+  max-width: 620px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.release-notes blockquote p {
+  margin: 6px 0 0;
+  padding: 12px 16px;
+  background: var(--ink);
+  color: var(--white);
+}
+.extras h2 { font-size: 20px; font-weight: 750; margin: 0; }
+.extras button { margin-right: 22px; }
+@media (max-width: 760px) {
+  .release-offer { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 20px 0 24px; }
+  .release-offer .toy-portrait { --portrait-height: clamp(185px, 56vw, 285px); }
+  .release-copy { grid-column: 1; }
+  .release-copy h1 { margin: 4px 0 10px; font-size: clamp(48px, 15vw, 80px); }
+  .release-copy .actions { margin-top: 16px; }
+  .release-notes { display: grid; grid-template-columns: minmax(0, 1fr); padding: 20px 0; }
+}
+
+.papers { max-width: 428px; padding: 16px 0 40px; }
+.receipt {
+  padding: 36px clamp(18px, 5vw, 36px);
+  background: var(--white);
+  text-align: center;
+}
+.receipt h1 { font-size: clamp(29px, 6vw, 37px); line-height: 1.1; margin: 0; }
+.receipt p { margin: 4px 0 0; }
+.receipt dl {
+  display: grid;
+  gap: 10px;
+  border-block: 2px solid;
+  padding: 18px 0;
+  margin: 24px 0;
+}
+.receipt dl > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.receipt dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; text-align: right; }
+.receipt dd.big { font-size: 26px; font-weight: 900; line-height: 1; }
+.receipt .barcode { width: 70%; height: 52px; margin: 26px auto 0; }
+.papers .actions { justify-content: center; margin-top: 18px; }
+.papers input { width: 100%; margin-top: 14px; }
+@media print {
+  body.game:has(.receipt) { background: white; min-height: 0; }
+  .site:has(.receipt) :is(.site-head, .offline, .actions, input) { display: none; }
+  .papers { width: 100%; max-width: 92mm; padding: 0; }
+  .receipt { color: black; padding: 0; break-inside: avoid; }
+}

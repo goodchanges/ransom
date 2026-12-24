@@ -11,6 +11,7 @@
   "private": true,
   "dependencies": {
     "@convex-dev/static-hosting": "^0.2.2",
+    "@fontsource-variable/archivo": "^5.3.1",
     "@photon-ai/convex": "^0.3.1",
     "convex": "^1.52.0",
     "jpeg-js": "^0.4.4",

@@ -3,6 +3,7 @@ import { TapePlayer, type TapeProps } from "./components/TapePlayer";
 import { sceneText, type Scene } from "../convex/lib/lines";
 import { samples, sampleScene } from "./samples";
 import { teddyCrops } from "./labCrops";
+import { Logo } from "./Art";
 import { MouthMarker } from "./MouthMarker";
 import { positionMouth } from "./upload";
 import "./TapeLab.css";
@@ -11,32 +12,6 @@ type Tape = TapeProps["tapeNumber"];
 type Mouth = TapeProps["mouth"];
 const tapes = [1, 2, 3] as const;
 const pct = (n: number) => (n * 100).toFixed(1) + "%";
-
-function Masthead() {
-  return (
-    <header className="masthead">
-      <h1 aria-label="Ransom Tape Lab">
-        <span className="letters" aria-hidden="true">
-          {Array.from("RANSOM", letter => <b key={letter}>{letter}</b>)}
-        </span>
-        <span className="lab-name">Tape lab</span>
-      </h1>
-      <svg className="cassette" viewBox="0 0 280 85" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden="true">
-        <path d="M1 63C62 88 87 1 44 18S85 95 128 54S54 18 95 51S161 60 196 62" />
-        <g transform="translate(168 2) rotate(9)">
-          <rect width="106" height="64" rx="4" fill="#242220"/>
-          <rect x="6" y="6" width="94" height="43" rx="3" fill="#fffdf0"/>
-          <path stroke="#ed3926" strokeWidth="6" d="M8 35h90"/>
-          <path d="M20 13h62m-68 5h78" strokeWidth="1.6"/>
-          <rect x="20" y="24" width="66" height="19" rx="9" fill="#252423"/>
-          <path stroke="#f4f2e9" strokeWidth="8" d="M44 33h19"/>
-          {[31, 75].map(x => <circle key={x} cx={x} cy="33" r="5.8" stroke="white" strokeDasharray="4 1"/>)}
-          <path d="M16 63l4-11h66l4 11z" stroke="#77746c" strokeWidth="1.5"/>
-        </g>
-      </svg>
-    </header>
-  );
-}
 
 function CopySettings({ settings }: { settings: TapeProps }) {
   const [status, setStatus] = useState<"idle" | "done" | "manual">("idle");
@@ -51,10 +26,7 @@ function CopySettings({ settings }: { settings: TapeProps }) {
   }
   return (
     <>
-      <button className="copy" type="button" onClick={copy}>
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" aria-hidden="true">
-          <path d="M9 8h12v13H9zM5 16H3V3h12v2" />
-        </svg>
+      <button className="action copy" type="button" onClick={copy}>
         <span aria-live="polite">{status === "done" ? "Settings copied" : "Copy settings"}</span>
       </button>
       {status === "manual" && <textarea aria-label="Copy these settings" value={json} readOnly autoFocus onFocus={e => e.target.select()} />}
@@ -130,14 +102,17 @@ export default function TapeLab() {
   }
 
   return (
-    <main className="lab">
-      <title>Ransom · Tape lab</title>
-      <Masthead />
-      <div className="workbench">
+    <>
+      <title>Ransom tape lab</title>
+      <header className="site-head">
+        <Logo />
+        <h1 aria-label="Ransom Tape Lab" className="lab-name">Tape lab</h1>
+      </header>
+      <main className="wrap lab">
         <div className="monitor">
           <div className="slate">
-            <strong>TAPE 0{tape}</strong>
-            <span>{sample.name}</span>
+            <strong>Tape {tape}</strong>
+            <span className="big">{sample.name}</span>
             <small>AI-made sample</small>
           </div>
           <TapePlayer {...settings} />
@@ -145,7 +120,7 @@ export default function TapeLab() {
             {samples.map(({ name, photo }, i) => (
               <button key={name} type="button" onClick={() => setSelected(i)} aria-pressed={selected === i}>
                 <img src={photo} alt="" />
-                <span>{name}</span>
+                <span className="big">{name}</span>
               </button>
             ))}
           </div>
@@ -160,7 +135,7 @@ export default function TapeLab() {
         <section className="editor" aria-label="Edit tape">
           <div className="row">
             <h2>Mouth position</h2>
-            <button className="reset" type="button" onClick={() => setMouth(sample.mouth)}>Reset</button>
+            <button className="text-action" type="button" onClick={() => setMouth(sample.mouth)}>Reset</button>
           </div>
           <p>Drag the marker or use the arrow keys.</p>
           <MouthMarker photo={photo} mouth={mouth} change={setMouth} />
@@ -182,7 +157,7 @@ export default function TapeLab() {
           {parsed ? <CopySettings key={JSON.stringify(settings)} settings={settings} />
             : <p role="status">Finish all three lines to preview your edit. The sample is playing.</p>}
         </section>
-      </div>
-    </main>
+      </main>
+    </>
   );
 }

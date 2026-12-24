@@ -1,3 +1,4 @@
+import "./site.css";
 import { Component, lazy, StrictMode, Suspense, useEffect, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { ConvexProvider, ConvexReactClient, useConvexConnectionState } from "convex/react";
@@ -9,10 +10,7 @@ import { Notice } from "./Notice";
 const Lab = import.meta.env.DEV && window.location.pathname === "/lab"
   ? lazy(() => import("./TapeLab"))
   : null;
-if (!Lab) {
-  document.body.className = "game";
-  await import("./site.css");
-}
+document.body.className = "game";
 
 const url = import.meta.env.VITE_CONVEX_URL;
 const client = url && !Lab ? new ConvexReactClient(url) : null;
@@ -56,6 +54,10 @@ function Site() {
     {page}
   </>;
 }
+
+// The offers' narrow type shares one preloaded file with the body text.
+// Resolve its metrics before mounting to avoid moving a button under a tap.
+await document.fonts.load("500 17px Archivo").catch(() => undefined);
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

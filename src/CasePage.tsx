@@ -6,7 +6,7 @@ import { lostGlasses } from "../convex/lib/lines";
 import { loyaltyAt } from "../convex/lib/story";
 import { deskChoices as proofs, supportsSampleProof, verdictLine } from "./samples";
 import { TELEGRAM_BOT_USERNAME } from "../convex/lib/telegramLines";
-import { Icon, Logo, TapeLabel } from "./Art";
+import { Logo } from "./Art";
 import { TapePlayer } from "./components/TapePlayer";
 import { Freed, Membership } from "./Endings";
 import { Notice } from "./Notice";
@@ -17,27 +17,44 @@ import "./case.css";
 
 function Timer({ data, connected }: { data: CaseData; connected: boolean }) {
   const now = useCaseClock(connected);
-  const loyalty = now === undefined ? undefined : loyaltyAt(data, now);
-  return <div className="timer">
-    <div className="loyalty">
-      <label htmlFor="loyalty"><Icon name="heart" /> Loyalty <b>{loyalty === undefined ? "—" : Math.round(loyalty) + "%"}</b></label>
-      <progress id="loyalty" value={loyalty} max={100} />
+  const loyalty = now === undefined ? undefined : Math.round(loyaltyAt(data, now));
+  const stamps = Math.ceil((loyalty ?? 0) / 10);
+  const remaining = now === undefined ? "–:––" : timeLeft(data.deadlineAt, now).replace(/^0/, "");
+  return <>
+    <div className="loyalty" role="progressbar" aria-label="Loyalty" aria-valuenow={loyalty}>
+      <span>Loyalty {loyalty === undefined ? "—" : loyalty + "%"}</span>
+      <div className="stamps" aria-hidden="true">
+        {Array.from({ length: 10 }, (_, i) => <span key={i} className={i < stamps ? "filled" : ""} />)}
+      </div>
     </div>
     <div className="countdown" role="timer" aria-label="Time remaining">
-      <Icon name="clock" />{now === undefined ? "––:––" : timeLeft(data.deadlineAt, now)}
+      <span>Offer <br />ends in</span>
+      <b className="big">{remaining}</b>
     </div>
-  </div>;
+  </>;
 }
 
 function Chat({ events, replay }: { events: CaseEvent[]; replay: (tape: TapeEvent) => void }) {
   const chat = useRef<HTMLDivElement>(null);
   const following = useRef(true);
+  // Existing history is already on the page. Only animate subsequent arrivals.
+  const [initialSequence] = useState(() => events.at(-1)?.sequence ?? 0);
   useLayoutEffect(() => {
-    if (chat.current && following.current) chat.current.scrollTop = chat.current.scrollHeight;
+    const log = chat.current;
+    if (!log) return;
+    // When the phone layout turns into a scrolling desktop column, keep
+    // the latest note in view unless the reader has scrolled back.
+    const follow = () => {
+      if (following.current) log.scrollTop = log.scrollHeight;
+    };
+    follow();
+    const observer = new ResizeObserver(follow);
+    observer.observe(log);
+    return () => observer.disconnect();
   }, [events]);
-  return <section className="sheet chat" aria-label="Case messages">
-    <h2><Icon name="chat" />The kidnappers</h2>
-    <div id="case-chat" className="messages" role="log" aria-label="Messages" ref={chat} tabIndex={0}
+  return <section className="chat" aria-label="Case messages">
+    <h2>The kidnappers</h2>
+    <div className="messages" role="log" aria-label="Messages" ref={chat} tabIndex={0}
       onScroll={e => {
         const el = e.currentTarget;
         following.current = el.scrollHeight - el.clientHeight - el.scrollTop < 24;
@@ -45,22 +62,14 @@ function Chat({ events, replay }: { events: CaseEvent[]; replay: (tape: TapeEven
       {!events.length && <p>Waiting for the first note…</p>}
       {events.map(event => isTape(event)
         ? <button key={event.sequence} className="arrived" onClick={() => replay(event)}>
-            <Icon name="play" /> Tape {tapeNumber(event)} arrived
+            Watch tape {tapeNumber(event)}
           </button>
-        : <div key={event.sequence} className={`message ${event.speaker}`}>
+        : <div key={event.sequence} className={`message ${event.speaker}${event.sequence > initialSequence ? " incoming" : ""}`}>
             <strong>{event.speaker === "Kevin" ? "Kevin" : "The Boss"}</strong>
             <p>{event.text}</p>
           </div>)}
     </div>
   </section>;
-}
-
-function showChat() {
-  const chat = document.getElementById("case-chat");
-  if (!chat) return;
-  chat.scrollTop = chat.scrollHeight;
-  chat.focus({ preventScroll: true });
-  chat.scrollIntoView({ block: "center" });
 }
 
 type Sample = typeof proofs[number][0];
@@ -78,21 +87,21 @@ function Proof({ data, disabled, send, skip, playing }: {
     <div className="proof-title">
       <div>
         <h2>{data.status === "joined" ? "Win your toy back" : "Send proof"}</h2>
-        {recorded && <small>Pick a photo · Recorded verdicts</small>}
+        {recorded && <small>Sample photos, recorded verdicts</small>}
       </div>
       {skip && <button className="text-action skip" disabled={disabled} onClick={skip}>
-        {playing === 3 ? "Let them join" : `Skip to tape ${(playing ?? 0) + 1}`} <svg viewBox="0 0 22 16" width="19" aria-hidden="true"><path d="M1 1v14l10-7V1l10 7-10 7V8Z" /></svg>
+        {playing === 3 ? "Let them join" : `Skip to tape ${(playing ?? 0) + 1}`}
       </button>}
     </div>
     {recorded && <div className="photo-strip">{proofs.map(([id, file, description]) =>
       <button key={id} disabled={disabled} onClick={() => send(id)} title={file} aria-label={`Send proof: ${file}. ${description}. Recorded verdict.`}>
         <img src={__DESK_PREVIEWS__[id]} alt="" />
-        <span>{file}<Icon name="arrow" /></span>
+        <span>{file}</span>
       </button>)}</div>}
     {(!recorded || data.frameWidth === undefined) && <div className="real-proof">
       <p id="proof-privacy">{proofPrivacy}</p>
       <button className="action" disabled={disabled} aria-describedby="proof-privacy"
-        onClick={() => picker.current?.click()}><Icon name="upload" /> Choose proof photo</button>
+        onClick={() => picker.current?.click()}>Choose proof photo</button>
       <input type="file" ref={picker} hidden disabled={disabled} accept="image/*" onChange={event => {
         const file = event.currentTarget.files?.[0];
         event.currentTarget.value = "";
@@ -101,12 +110,12 @@ function Proof({ data, disabled, send, skip, playing }: {
     </div>}
     {data.canReleaseOnHonour &&
       <button className="text-action honour" disabled={disabled} onClick={() => send("honour")}>
-        I’ve done the chore. Release on honour <Icon name="arrow" />
+        I’ve done the chore. Release on honour
       </button>}
   </section>;
 }
 
-function CaseHeader({ owner, disabled }: { owner: Credentials | null; disabled: boolean }) {
+function CaseHeader({ owner, disabled, sample }: { sample: boolean; owner: Credentials | null; disabled: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const end = useMutation(api.cases.end);
   const [busy, setBusy] = useState(false);
@@ -123,10 +132,11 @@ function CaseHeader({ owner, disabled }: { owner: Credentials | null; disabled: 
       setBusy(false);
     }
   }
-  return <header className="site-head">
+  return <header className="site-head case-head">
     <Logo />
+    {sample && <small>AI-made sample</small>}
     {owner ? <button className="text-action" disabled={disabled || busy}
-      onClick={() => dialog.current?.showModal()}><Icon name="close" /> End case</button> : <strong>View only</strong>}
+      onClick={() => dialog.current?.showModal()}>End case</button> : <strong>View only</strong>}
     {owner && <dialog ref={dialog} aria-labelledby="end-title">
       <h2 id="end-title">End this case?</h2>
       <p>This deletes your case and photos. Any shared release papers will stop working.</p>
@@ -157,9 +167,11 @@ function LiveCase({ data, events, owner, connected }: {
   const [recording, setRecording] = useState<{ tape: TapeEvent; seen: number; play: number }>();
   const stage = useRef<HTMLDivElement>(null);
   const joined = data.status === "joined";
+  // A case that is already joined, or a card restored after replay, stays still.
+  const [animateJoin, setAnimateJoin] = useState(!joined);
   const pending = !!sending || data.proofExpiresAt !== null;
   const tapes = events.filter(isTape);
-  const { latest, feedback, heading, rejected } = proofFeedback(events, pending, dismissed);
+  const { feedback, heading, rejected } = proofFeedback(events, pending, dismissed);
   const feedbackId = feedback?.sequence ?? 0;
   const reading = !!feedbackId && (feedbackId > read || inspecting);
   const upcoming = nextTape(tapes, recording?.seen ?? 0, ended, reading || pending);
@@ -188,6 +200,7 @@ function LiveCase({ data, events, owner, connected }: {
   }, [upcoming, joined]);
 
   function replay(tape: TapeEvent) {
+    if (joined) setAnimateJoin(false);
     setReplaying(joined);
     setEnded(false);
     setRecording(previous => ({ tape, seen: Math.max(previous?.seen ?? 0, tape.sequence), play: (previous?.play ?? 0) + 1 }));
@@ -241,30 +254,30 @@ function LiveCase({ data, events, owner, connected }: {
     }
   }
 
-  return <main className="live">
+  return <main className="live wrap">
     <div className="case-heading">
-      <h1>{data.toyName} <small>{joined ? "Joined the gang" : "Held"}</small></h1>
+      <div className="case-name">
+        <h1 className={data.toyName.length > 22 ? "big long" : "big"}>{data.toyName}</h1>
+        <span className={joined ? "joined" : "held"}>{joined ? "Joined the gang" : "still held"}</span>
+      </div>
       {!joined && <Timer data={data} connected={connected} />}
     </div>
     <div className="worktop">
       <div className="case-actions">
         <div ref={stage} className="stage">
-          {card ? <Membership data={data} /> : tape && data.toyPhoto ? <>
+          {card ? <Membership data={data} animate={animateJoin} /> : tape && data.toyPhoto ?
             <TapePlayer key={`${tape.sequence}-${recording.play}`} photo={data.toyPhoto} scene={tape.scene}
               tapeNumber={tapeNumber(tape)} mouth={data.mouth} frameWidth={data.frameWidth} onEndedChange={setEnded} />
-            <TapeLabel number={tapeNumber(tape)} name={data.toyName} sample={data.frameWidth !== undefined} />
-            {joined && <button className="text-action" onClick={() => setReplaying(false)}>Back to membership card</button>}
-          </> : <div className="waiting" role="status">{data.toyPhoto ? "Waiting for tape 1…" : "Photo unavailable."}</div>}
+            : <div className="waiting" role="status">{data.toyPhoto ? "Waiting for tape 1…" : "Photo unavailable."}</div>}
         </div>
-        {latest && <button className={`latest ${latest.speaker}${latest === feedback && rejected ? " rejected" : ""}`}
-          aria-controls="case-chat" onClick={showChat}>
-          <span>
-            <b>{latest.speaker === "Kevin" ? "Kevin" : "The Boss"}{latest === feedback && ` · ${heading}${latest.recorded ? " · Recorded" : ""}`}</b>
-            {verdictLine(latest)}
-          </span>
-          <Icon name="chat" />
-        </button>}
-        <div className="task"><b>The job</b> <strong>{data.chore}</strong><span>Show a {data.proofObject}</span></div>
+        <div className={data.chore.length > 36 ? "task long" : "task"}>
+          <h2 className="big">{data.chore}</h2>
+          <p>Show a {data.proofObject}</p>
+        </div>
+        {joined && replaying && <div className="replay">
+          <button className="text-action" onClick={() => setReplaying(false)}>Back to membership card</button>
+          {data.frameWidth !== undefined && <small>AI-made sample</small>}
+        </div>}
         {pending && <p className="checking" role="status">
           {sending === "instant" ? "Sending…" : "The Boss is finding his glasses."}
         </p>}
@@ -276,19 +289,19 @@ function LiveCase({ data, events, owner, connected }: {
             <strong>Playing in Telegram?</strong>
             <p>{data.demo ? "Reply 1, 2 or 3 in the chat to send a sample photo." :
               `Send your proof photo with a ${data.proofObject} in the chat.`}</p>
-            <a className="text-action" href={`https://t.me/${TELEGRAM_BOT_USERNAME}`}>Back to Telegram <Icon name="arrow" /></a>
+            <a className="text-action" href={`https://t.me/${TELEGRAM_BOT_USERNAME}`}>Back to Telegram</a>
           </div> : <p className="watching">You’re watching live. Only the owner can send proof.</p>}
       </div>
       <div className="inbox">
-        {feedback && <div className={`verdict${feedback === latest ? " repeated" : ""}${rejected ? " rejected" : ""}`}
+        {feedback && <div className={`verdict${rejected ? " rejected" : ""}`}
           role="status" onMouseEnter={() => setInspecting(true)}
           onMouseLeave={() => setInspecting(false)} onFocus={() => setInspecting(true)} onBlur={() => setInspecting(false)}>
-          <b>{heading}{feedback.recorded && " · Recorded verdict"}</b>
+          <b>{heading}</b>{feedback.recorded && <span>Recorded verdict</span>}
           <p>{verdictLine(feedback)}</p>
-          <button aria-label="Dismiss verdict" className="x" onClick={() => {
+          <button aria-label="Dismiss verdict" className="dismiss" onClick={() => {
             setDismissed(feedback.sequence);
             setInspecting(false);
-          }}><Icon name="close" /></button>
+          }}>×</button>
         </div>}
         <Chat events={events} replay={replay} />
       </div>
@@ -311,7 +324,7 @@ export function CasePage({ viewToken, connected }: { viewToken: string; connecte
     ? <Notice heading="Case ended." text="The case and its photos are gone." />
     : <Notice heading="That case link has expired." text="The case may have ended. Demo cases last 24 hours." />;
   return <>
-    <CaseHeader owner={owner} disabled={!connected} />
+    <CaseHeader owner={owner} disabled={!connected} sample={data.status === "held" && data.frameWidth !== undefined} />
     {data.status === "freed" ? <Freed data={data} events={events} owner={owner} connected={connected} />
       : <LiveCase data={data} events={events} owner={owner} connected={connected} />}
   </>;

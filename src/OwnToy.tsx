@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useAction } from "convex/react";
 import type { FunctionArgs } from "convex/server";
 import { api } from "../convex/_generated/api";
-import { Icon, Logo } from "./Art";
+import { Logo } from "./Art";
 import { MouthMarker } from "./MouthMarker";
 import { MouthPreview } from "./MouthPreview";
 import type { Mouth } from "./components/tapeScene";
@@ -71,25 +71,29 @@ export function OwnToy({ connected, starting, start }: {
   return <>
     <header className="site-head">
       <Logo />
-      <a className="text-action" href="/">Sample toys <Icon name="arrow" /></a>
+      <a className="text-action" href="/">Sample toys</a>
     </header>
-    {!toy ? <main className="toy-picker sheet">
-      <h1 ref={heading} tabIndex={-1}>Who are we taking?</h1>
-      <p>Pick a photo with a clear view of the face. Kevin needs to know where to put the biscuits.</p>
-      <p id="toy-privacy">{toyPrivacy}</p>
-      <input ref={picker} type="file" accept="image/*" hidden aria-label="Toy photo" onChange={event => {
-        const file = event.target.files?.[0];
-        event.target.value = "";
-        if (file) void upload(file);
-      }} />
-      <button className="action" aria-describedby="toy-privacy" disabled={!connected || checking}
-        onClick={() => picker.current?.click()}><Icon name="upload" />Choose toy photo</button>
-      {checking && <p role="status">The Boss is finding his glasses.</p>}
-      {error && <p className="notice" role="alert">{error}</p>}
-    </main> : <main className="toy-setup">
-      <h1 ref={heading} tabIndex={-1}>Put it in writing.</h1>
+    {!toy ? <main className="wrap toy-picker">
+      <div className="toy-invite">
+        <h1 className="big" ref={heading} tabIndex={-1}>Who are we taking?</h1>
+        <p>Pick a photo with a clear view of the face. Kevin needs to know where to put the biscuits.</p>
+      </div>
+      <div className="toy-submit">
+        <p id="toy-privacy">{toyPrivacy}</p>
+        <input ref={picker} type="file" accept="image/*" hidden aria-label="Toy photo" onChange={event => {
+          const file = event.target.files?.[0];
+          event.target.value = "";
+          if (file) void upload(file);
+        }} />
+        <button className="action" aria-describedby="toy-privacy" disabled={!connected || checking}
+          onClick={() => picker.current?.click()}>Choose toy photo</button>
+        {checking && <p role="status">The Boss is finding his glasses.</p>}
+        {error && <p className="notice" role="alert">{error}</p>}
+      </div>
+    </main> : <main className="wrap toy-setup">
+      <h1 className="big" ref={heading} tabIndex={-1}>Put it in writing.</h1>
       <form onSubmit={e => { e.preventDefault(); void submit(e.currentTarget); }}>
-        <section className="toy-editor sheet">
+        <section className="toy-editor">
           <h2>Where’s the mouth?</h2>
           <p>{toy.mouthFallback
             ? <strong role="status">We couldn't find the mouth. Tap it.</strong>
@@ -129,7 +133,7 @@ export function OwnToy({ connected, starting, start }: {
           </p> : null}
           {error && <p className="notice" role="alert">{error}</p>}
           <button className="action" disabled={!connected || starting || !durationForChoice(choice, now)}>
-            {starting ? "Starting…" : "Start case"} <Icon name="arrow" />
+            {starting ? "Starting…" : "Start case"}
           </button>
         </div>
       </form>

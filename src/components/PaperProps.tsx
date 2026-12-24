@@ -11,7 +11,7 @@ function Sign({ guest }: { guest: boolean }) {
       <path fill="#ffdb20" d="M2 6L174 3 171 73 7 77Z" />
       <path fill="#e93120" d="M4 6L173 3 172 13 6 16Z" />
       <path stroke="#21170e" strokeWidth="2" strokeDasharray="6 4" d="M11 65L164 62" />
-      <text x="10" y="56" fill="#18140f" fontFamily="Arial Black, Arial, sans-serif"
+      <text x="10" y="56" fill="#18140f" fontFamily="Archivo, sans-serif"
         fontSize="40" fontWeight="1000" textLength="154" lengthAdjust="spacingAndGlyphs">HOSTAGE</text>
       <path fill="#7ae4e4" opacity=".84" d="M48 -11L133 -17 129 -12 133 -9 131 6 134 10 49 16 51 10 46 6 50 1Z" />
       <path stroke="white" strokeWidth="3" opacity=".45" d="M55 -5L125 -10M67 8L127 3" />

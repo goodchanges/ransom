@@ -139,10 +139,12 @@ The site and Telegram share one engine. Never copy case rules into a UI or chann
 
 ## Look
 
-The kidnappers are amateurs who cut their ransom notes out of **supermarket flyers**. Build everything from that: loud price-tag yellow, sale red and coupon cyan paper scraps, badly cut and taped onto pale kitchen lino.
+The site is a supermarket flyer. The toys are the offers and the price is a chore. Use straight, flat blocks on mint kitchen lino. The cut-out headline in `public/note.svg` is the one loud thing. Keep the logo plain.
 
-- Cut-out mixed lettering is for the Boss's headlines only. Everything else uses one very readable typeface.
-- The tape player is the hero, not a card in a grid.
-- Avoid: dark hacker or neon styling, purple gradients, glass panels, rows of identical rounded cards, manila-folder detective clichés.
-- Readable at 360px wide, usable by keyboard, visible focus, WCAG AA contrast, captions always on, and `prefers-reduced-motion` respected.
-- Buttons say what happens: "Take my teddy", "Send proof", "End case".
+- Use Archivo, self-hosted with its Latin weight and width axes. Set toy names, prices, chores and the timer at 900 weight and 62% width. Use normal width for reading text. Preserve the camcorder overlay and paper props in the tapes.
+- Use ink #17150f, red #d3180c, yellow #ffd800, cyan #19b5d8 and white. The lino alternates #d3e5d9 and #e4efe7. Reserve yellow on red for large type.
+- Keep all four offer buttons in view at 1366×768. Use the rough white cut edges only on bundled toys. Keep “AI-made sample” with large sample pictures. Uploaded toys have straight white borders.
+- Show ten loyalty stamps with a numeric percentage, “Offer ends in” above the job and a yellow shelf label directly under the tape. The Boss sends square ink messages. Kevin sends rounded cyan ones. Keep the verdict and all three proofs in view together at 360×740 and 1366×768.
+- A release is a full-width yellow offer. Membership gets a red plastic card numbered 003. Release papers print as a till receipt.
+- Outside the player, motion is limited to a stamp dropping off, a new message landing and the membership card arriving once. Keep each under 300 ms and respect reduced motion. No entrance or scroll effects.
+- Support keyboard use, visible two-tone focus, WCAG AA contrast, always-on captions and buttons at least 44px high. Use words for actions. See `docs/design.md` for the layout and checks.

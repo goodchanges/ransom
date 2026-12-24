@@ -1,235 +1,247 @@
-.case-heading, .case-heading h1, .timer, .loyalty label, .countdown, .task, .proof-title,
-.photo-strip, .photo-strip span, .chat h2, .arrived, .actions, .club-name, .club-info, .club-foot,
-.snap figcaption, .signed, .receipt dl div { display:flex; align-items:center }
-.case-heading { justify-content:space-between; gap:24px; padding:28px 0 32px }
-.case-heading h1 { font-weight:900; font-size:clamp(2rem,3vw,2.75rem); gap:18px; flex-wrap:wrap; min-width:0; letter-spacing:-.04em }
-.case-heading small,.tag { font:bold 14px/1 Arial,sans-serif; background:var(--red); color:white; text-transform:uppercase; letter-spacing:.055em; padding:7px 11px; transform:rotate(-3deg); white-space:nowrap }
-.timer { gap:26px; flex:none }
-.loyalty { width:clamp(148px,16vw,220px) }
-.loyalty label { font-size:15px; font-weight:bold; gap:6px; padding-bottom:5px }
-.loyalty .icon { fill:var(--red); color:var(--red) }
-.loyalty b { margin-left:auto; font-variant-numeric:tabular-nums }
-.loyalty progress { appearance:none; width:100%; height:13px; border:2px solid; background:var(--paper); color:var(--ink); display:block }
-.loyalty progress::-webkit-progress-bar { background:var(--paper) }
-.loyalty progress::-webkit-progress-value { background:var(--red) }
-.loyalty progress::-moz-progress-bar { background:var(--red) }
-.countdown { padding:8px 15px 7px; transform:rotate(1deg); gap:10px; font-size:30px; letter-spacing:-.045em; font-variant-numeric:tabular-nums; background:var(--yellow); box-shadow:2px 3px; font-weight:900; line-height:1.22 }
-.countdown .icon { width:1em; height:1em }
-.worktop { display:grid; grid-template-columns:55% 41%; gap:4%; align-items:start }
-.case-actions { min-width:0 }
-.stage { min-width:0 }
-.stage .film-label { padding:15px 2px }
-.waiting { display:grid; place-items:center; background:var(--ink); color:white; aspect-ratio:16/9 }
-.task { background:var(--yellow); padding:10px 14px; gap:12px; transform:rotate(-.55deg); flex-wrap:wrap; line-height:1.25; clip-path:polygon(.3% 0,99.6% 2%,100% 95%,0 100%) }
-.task b { text-transform:uppercase; letter-spacing:.055em; font-size:13px }
-.task strong { font-size:20px; letter-spacing:-.035em; overflow-wrap:anywhere }
-.task span { margin-left:auto; font-weight:bold; border-left:1px dashed; padding-left:14px }
-.proof { padding:22px 0 0 }
-.proof-title { justify-content:space-between; gap:8px; min-height:46px }
-.skip,.extras button { background:var(--cyan); border:2px solid; box-shadow:2px 2px; padding:6px 12px }
-.skip:enabled:hover,.extras button:hover { background:var(--yellow) }
-.skip svg { fill:currentColor }
-.proof-title .skip { flex-shrink:0 }
-.chat-return { background:var(--paper); border-left:6px solid var(--cyan); padding:12px 16px 4px }
-.chat-return p { margin-top:3px }
-.chat-return a { text-decoration:underline; text-underline-offset:3px }
-.proof h2,.chat h2 { font-size:clamp(23px,2vw,29px) }
-.proof-title small,.release blockquote small,.snap small { color:var(--quiet); font-size:13px; font-weight:normal; letter-spacing:normal }
-.proof p,.watching { margin-top:7px; font-size:16px }
-.photo-strip { gap:14px; margin-top:14px }
-.photo-strip button { flex:1; min-width:0; background:var(--paper); border:2px solid; padding:5px 5px 0; box-shadow:2px 3px }
-.photo-strip img { display:block; width:100%; aspect-ratio:2.2; object-fit:cover }
-.photo-strip span { padding:0 5px; min-height:36px; gap:2px; font-size:15px; font-weight:bold; letter-spacing:-.025em; justify-content:space-between }
-.photo-strip button:enabled:hover { background:var(--cyan) }
-.real-proof p { color:var(--quiet); font-size:14px; max-width:50ch; margin-bottom:10px }
-.task strong { min-width:0 }
-.honour { margin-top:13px; text-decoration:underline }
-.latest { display:none }
-.inbox { position:sticky; top:20px; min-width:0 }
-.chat { padding:28px 28px 20px }
-.chat::before { background-color:#65e3e9b0; transform:rotate(4deg) }
-.chat h2 { padding:0 0 16px; gap:10px; border-bottom:2px dashed #30271165 }
-.chat h2 svg { width:1em; height:1em }
-.messages { overflow:auto; overscroll-behavior:contain; padding:21px 8px 4px; max-height:min(63vh,560px); min-height:220px; overflow-wrap:anywhere }
-.message { position:relative; margin:0 0 14px; width:92%; background:#f2ecdc; padding:13px 16px 15px }
-.message::before { content:""; position:absolute; left:-7px; top:0; border-top:14px solid #f2ecdc; border-left:8px solid transparent }
-.message strong,.verdict b,.release blockquote b { text-transform:uppercase; letter-spacing:.06em; font-size:13px }
-.message strong { display:block; margin-bottom:4px }
-.message.Kevin { margin-left:auto; background:var(--cyan) }
-.message.Kevin::before { left:auto; right:-7px; transform:scaleX(-1); border-top-color:var(--cyan) }
-.arrived { margin:0 auto 12px; min-height:44px; justify-content:center; gap:8px; font-weight:bold; font-size:15px; text-decoration:underline; text-underline-offset:4px }
-.arrived .icon { background:var(--yellow); width:26px; height:23px; padding:4px; transform:rotate(-4deg) }
-.arrived:hover { color:var(--red) }
-.verdict,.checking { margin-top:15px; border-left:5px solid var(--cyan); background:var(--paper); padding:11px 42px 12px 14px; position:relative; overflow-wrap:anywhere }
-.verdict { margin:0 0 28px }
-.verdict + .chat .messages { max-height:min(48vh,420px) }
-.verdict.rejected { border-color:var(--red) }
+.site-head.case-head { gap:20px }
+.case-head small { font-size:14px; line-height:1.2; text-align:center }
+.case-head > .text-action, .case-head > strong { flex:none }
+.case-heading, .case-name, .countdown {
+  display:flex;
+  align-items:flex-end;
+}
+.case-heading { gap:28px; padding:2px 0 12px }
+.case-name { margin-right:auto; gap:16px; min-width:0 }
+.case-name h1 { font-size:58px; overflow-wrap:anywhere }
+.case-name h1.long { font-size:32px; line-height:1 }
+.case-name span { flex:none; font-weight:600; margin-bottom:3px }
+
+.loyalty { font-size:15px; font-weight:650; font-variant-numeric:tabular-nums }
+.stamps { display:flex; gap:3px; margin-top:4px }
+.stamps span {
+  display:block;
+  background:var(--white);
+  width:24px;
+  aspect-ratio:1;
+  border-radius:50%;
+  border:2px solid var(--ink);
+}
+.stamps span::before {
+  content:"";
+  display:block;
+  width:100%;
+  height:100%;
+  background:var(--red) url("/bandit.svg") center / 85% no-repeat;
+  border-radius:50%;
+  opacity:0;
+  transform:translateY(90%);
+}
+.stamps .filled::before { opacity:1; transform:none }
+.countdown {
+  flex:none;
+  gap:12px;
+  padding:7px 14px 8px;
+  background:var(--red);
+  color:var(--white);
+  font-size:15px;
+  font-weight:650;
+  line-height:1.1;
+}
+.countdown .big {
+  font-size:54px;
+  line-height:.76;
+  padding-top:4px;
+  font-variant-numeric:tabular-nums;
+}
+
+.worktop {
+  display:grid;
+  grid-template-columns:minmax(0,1.28fr) minmax(0,1fr);
+  gap:32px;
+  align-items:start;
+  padding-bottom:24px;
+}
+.stage:has(.club) { margin-bottom:16px }
+.stage .screen { aspect-ratio:16 / 7.7 }
+.waiting {
+  display:grid;
+  place-items:center;
+  background:var(--ink);
+  color:var(--white);
+  aspect-ratio:16 / 9;
+}
+.task { display:flex; background:var(--yellow); min-height:62px }
+.task h2 {
+  flex:auto;
+  align-self:center;
+  font-size:38px;
+  padding:11px 16px;
+  overflow-wrap:anywhere;
+}
+.task.long h2 { font-size:28px; line-height:1.05 }
+.task p {
+  display:flex;
+  align-items:center;
+  flex:none;
+  margin:7px;
+  padding:4px 14px;
+  background:var(--white);
+  font-size:16px;
+  font-weight:650;
+}
+.replay { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between }
+
+.proof { padding-top:12px }
+.proof-title { display:flex; justify-content:space-between; align-items:center; min-height:44px; gap:8px }
+.proof-title h2 { display:inline; font-size:20px; font-weight:750; margin-right:8px }
+.proof-title small { font-size:15px }
+.proof-title .skip { flex:none }
+.photo-strip { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px }
+.photo-strip button {
+  display:flex;
+  flex-direction:column;
+  background:var(--white);
+  color:var(--ink);
+  font-size:16px;
+  font-weight:650;
+  line-height:1.15;
+  text-align:left;
+  overflow-wrap:anywhere;
+}
+.photo-strip img { width:100%; aspect-ratio:2.35; object-fit:cover }
+.photo-strip span { display:flex; flex:auto; align-items:center; padding:8px 10px 9px }
+.photo-strip button:enabled:hover { color:var(--white); background:var(--ink) }
+.real-proof p { font-size:15px; margin-bottom:10px }
+.photo-strip + .real-proof { margin-top:14px }
+.honour { margin-top:6px }
+.watching, .checking, .verdict {
+  margin-top:12px;
+  background:var(--white);
+  padding:12px 16px;
+  overflow-wrap:anywhere;
+}
+.chat-return p { margin-top:4px }
+.checking { font-weight:700 }
+.verdict { position:relative; margin:0 0 16px; padding-right:46px }
+.verdict b { margin-right:10px }
 .verdict.rejected b { color:var(--red) }
-.verdict p { margin-top:3px }
-.checking { font-weight:bold }
-.actions { gap:23px; flex-wrap:wrap }
-.club { padding:30px 8% 40px }
-.membership { padding:18px 24px; margin:auto; color:var(--ink); background:var(--cyan) url("/grain.svg"); box-shadow:5px 6px; border:3px solid; transform:rotate(-2deg); position:relative }
-.membership::before,.membership::after { content:""; position:absolute; height:28px; width:33%; background:#e5ce90b8 url("/grain.svg"); transform:rotate(-17deg); left:-7%; top:-3% }
-.membership::after { left:auto; top:auto; right:-6%; bottom:-3%; transform:rotate(-12deg) }
-.club-name { font-weight:1000; font-size:clamp(18px,2vw,26px); letter-spacing:-.04em; text-transform:uppercase; gap:10px; line-height:1.05; border-bottom:2px solid; padding-bottom:8px }
-.club-name img { width:1.65em }
-.club-info { gap:6%; margin:16px 0 22px }
-.portrait { width:36%; flex:none; padding:6px; background:var(--paper); transform:rotate(-3deg); box-shadow:2px 3px #1c1b1860 }
-.portrait img { display:block; width:100%; object-fit:cover; aspect-ratio:1 }
-.club-info small,.club-foot { font-size:14px; font-weight:bold }
-.club-info h2 { overflow-wrap:anywhere; margin:5px 0; font-weight:1000 }
-.barcode { width:145px; max-width:100%; height:31px; margin:15px 0 0; background:repeating-linear-gradient(90deg,var(--ink) 0 2px,transparent 2px 4px,var(--ink) 4px 5px,transparent 5px 8px,var(--ink) 8px 13px,transparent 13px 14px,var(--ink) 14px 17px,transparent 17px 20px) }
-.club-foot { justify-content:space-between; gap:6px; border-top:2px dashed; padding-top:12px }
-.club-foot b { background:var(--yellow); padding:2px 5px }
-.freed { display:grid; grid-template-columns:43% 49%; align-items:center; gap:8%; max-width:1070px; margin:clamp(80px,9vw,135px) auto }
-.snap { position:relative; transform:rotate(-5deg); background:var(--paper); padding:14px; box-shadow:1px 2px 1px #492c0626,4px 7px 15px #492c0626 }
-.snap::before { height:40px; top:-18px; transform:rotate(10deg) }
-.snap img { display:block; width:100%; aspect-ratio:1.2; object-fit:cover }
-.snap figcaption { font-weight:bold; justify-content:space-between; padding:12px 3px 0; gap:8px; overflow-wrap:anywhere }
-.snap small { white-space:nowrap }
-.stamp { display:inline-block; color:var(--red); background:var(--paper); border:.12em double; padding:.12em .25em; font-weight:1000; font-size:32px; line-height:1; letter-spacing:.035em; transform:rotate(-10deg); text-transform:uppercase }
-.snap .stamp { position:absolute; bottom:19%; right:-5%; font-size:clamp(34px,4vw,64px) }
-.tag { display:inline-block; margin-bottom:14px; background:var(--cyan); color:var(--ink); font-weight:900; font-size:17px }
-.release h1 { font-weight:900 }
-.release h1 span { position:relative; display:inline-block }
-.release blockquote { margin:36px 0 26px; padding:14px 18px; background:var(--paper); border-left:6px solid var(--yellow); font-size:18px; overflow-wrap:anywhere }
-.release blockquote small { margin-left:12px }
-.release blockquote p { margin-top:4px }
-.extras { margin-top:26px; border-top:2px dashed #30271165; padding-top:16px }
-.extras h2 { font-size:22px; margin-bottom:12px }
-.extras button + button { margin-left:12px }
-.outtakes { width:100%; min-width:0; text-align:center }
-.papers { max-width:510px; margin:50px auto 15px }
-.receipt { padding:36px 8%; text-align:center; background:var(--paper); position:relative; box-shadow:3px 6px 18px #33260721 }
-.receipt::before,.receipt::after { content:""; position:absolute; inset:-8px 0 auto; height:9px; background:linear-gradient(45deg,var(--paper) 50%,transparent 51%) 0 0/16px 16px,linear-gradient(-45deg,var(--paper) 50%,transparent 51%) 0 0/16px 16px }
-.receipt::after { inset:auto 0 -8px; transform:rotate(180deg) }
-.receipt h1 { font-weight:900; font-size:clamp(29px,4vw,44px); margin:8px auto }
-.subhead,.receipt dt { text-transform:uppercase; font-size:13px; font-weight:bold; letter-spacing:.06em }
-.receipt dl { padding:15px 0; border-block:2px dashed; margin:24px 0 }
-.receipt dl div,.signed { justify-content:space-between; margin:10px 0; gap:10px; text-align:left }
-.receipt dd { text-align:right; margin:0; font-weight:bold; max-width:63%; overflow-wrap:anywhere }
-.signed { font-weight:bold; margin-bottom:20px }
-.receipt .barcode { margin:18px auto 0; width:62%; height:40px }
-.papers .actions { margin-top:38px; justify-content:center }
-.papers input { margin-top:14px; width:100%; padding:10px; font:inherit }
-@media(max-width:1020px) {
-  .chat { padding:22px 16px 16px }
+.verdict span { font-size:14px }
+.verdict p { margin-top:4px }
+.verdict .dismiss {
+  position:absolute;
+  top:0;
+  right:0;
+  width:44px;
+  font-size:24px;
+  font-weight:650;
+  line-height:1;
+  text-align:center;
+}
+
+.inbox { position:sticky; top:12px }
+.chat { background:var(--white); padding:0 18px 20px; min-height:520px }
+.chat h2 {
+  font-size:17px;
+  font-weight:750;
+  padding:15px 0 12px;
+  border-bottom:2px solid var(--ink);
+}
+.messages {
+  overflow:auto;
+  overscroll-behavior:contain;
+  max-height:min(68vh,620px);
+  padding:16px 0 0;
+  overflow-wrap:anywhere;
+}
+.verdict + .chat .messages { max-height:min(55vh,490px) }
+.message { max-width:86%; line-height:1.38; margin-bottom:14px }
+.message strong { display:block; font-size:14px; font-weight:750; margin-bottom:3px }
+.message p { padding:10px 14px; color:var(--white); background:var(--ink) }
+.message.Kevin { margin-left:auto }
+.message.Kevin strong { text-align:right }
+.message.Kevin p { background:var(--cyan); color:var(--ink); border-radius:18px 18px 3px 18px }
+.arrived {
+  display:block;
+  width:100%;
+  background:var(--mint2);
+  padding:11px 14px;
+  font-weight:650;
+  text-align:left;
+  margin-bottom:14px;
+}
+.messages .arrived:focus-visible { outline-offset:-4px }
+
+@media (prefers-reduced-motion:no-preference) {
+  /* Only the loss of a stamp moves. The first clock reading fills the card immediately. */
+  .stamps span:not(.filled)::before { transition:transform 220ms ease-in, opacity 100ms 120ms }
+  .message.incoming { animation:land 190ms ease-out }
+  @keyframes land {
+    from { transform:translateY(-9px) }
+    70% { transform:translateY(2px) }
+    to { transform:none }
+  }
+}
+
+@media (max-width:1100px) {
+  .case-heading, .worktop { gap:20px }
+  .case-name { gap:10px; flex-wrap:wrap }
+  .case-name h1 { font-size:42px }
+  .stamps span { width:19px }
+  .countdown .big { font-size:40px }
+  .task h2 { font-size:30px; line-height:1; padding:10px 12px }
+  .task.long h2 { font-size:23px }
+  .task.long { display:block }
+  .task.long p { display:inline-flex; margin:0 12px 10px; min-height:36px }
+  .task p { font-size:14px; padding-inline:10px; max-width:45% }
+  .proof-title { padding:6px 0 }
+  .proof-title h2 { display:block; margin:0; line-height:1.15 }
+  .proof-title small { display:block; font-size:14px }
+  .proof-title .skip { font-size:15px }
   .photo-strip { gap:8px }
-  .photo-strip span { font-size:13px; padding:0 1px }
-  .task { gap:8px; font-size:14px }
-  .task span { padding-left:8px }
-  .task strong { font-size:18px }
-  .club { padding-inline:5% }
-  .membership { padding:16px }
+  .photo-strip img { aspect-ratio:1.7 }
+  .photo-strip span { font-size:14px; padding:6px 5px 7px }
+  .chat { padding:0 14px 14px; min-height:440px }
+  .message { font-size:16px; max-width:92% }
 }
-@media(max-width:800px) {
-  .site:has(.live) { padding-top:8px }
-  .site:has(.live) .site-head { padding-bottom:5px }
-  .case-heading { display:grid; grid-template-columns:1fr auto; gap:5px; padding:6px 0 8px }
-  .case-heading h1 { font-size:clamp(24px,7vw,35px); gap:10px }
-  .case-heading small { font-size:11px; padding:6px 8px }
-  .timer { display:contents }
-  .loyalty { display:flex; align-items:center; gap:10px; grid-area:2 / 1 / 3 / -1; width:100% }
-  .loyalty label { font-size:14px; padding:0 }
-  .loyalty b { width:37px; text-align:right }
-  .loyalty progress { flex:1; height:11px; min-width:0 }
-  .countdown { font-size:22px; padding:4px 9px; gap:6px }
-  .worktop { display:flex; flex-direction:column; align-items:stretch; gap:0 }
-  .case-actions,.inbox { display:contents }
-  .proof,.watching { order:2 }
-  .latest { display:flex; align-items:center; gap:8px; text-align:left; background:var(--paper); padding:7px 10px; margin:0 0 6px; min-height:44px }
-  .latest span { flex:1; overflow-wrap:anywhere; font-size:14px; line-height:1.22 }
-  .latest b { margin-right:6px; font-size:12px; letter-spacing:.025em; text-transform:uppercase }
-  .latest.Kevin { background:var(--cyan) }
-  .latest.rejected { border-left:5px solid var(--red) }
-  .latest.rejected b { display:block; color:var(--red); margin-bottom:3px }
-  .verdict.repeated { display:none }
-  .inbox .verdict { margin:6px 0 0; font-size:14px; line-height:1.18; padding:5px 42px 5px 10px }
-  .verdict b { font-size:12px }
-  .task { font-size:13px; padding:7px; gap:6px }
-  .task strong { font-size:16px }
-  .task b { font-size:11px }
-  .task span { padding-left:6px }
-  .stage .film-label { padding:6px 2px }
-  .proof { padding:6px 0 0 }
-  .proof-title small { font-size:12px }
-  .proof-title .skip { font-size:14px; padding:6px 10px }
-  .proof p,.watching { font-size:14px }
-  .photo-strip { margin-top:7px }
-  .photo-strip img { aspect-ratio:1.85 }
-  .photo-strip button { padding:3px 3px 0 }
-  .photo-strip span { font-size:12px; min-height:34px; line-height:1.18; justify-content:center; text-wrap:balance }
-  .photo-strip svg { display:none }
-  .honour { font-size:14px; margin:10px 0 0 }
-  .chat { order:3; margin-top:36px }
-  .chat h2 { padding-bottom:12px }
-  .messages { padding-top:14px; max-height:420px }
-  .message { font-size:15px }
-  .club { padding:14px 3% 26px }
-  .membership { padding:12px; border-width:2px }
-  .club-name { font-size:16px; gap:6px }
-  .club-foot,.club-info small { font-size:11px }
-  .club-foot { padding-top:8px }
-  .club-info { font-size:13px; margin:10px 0 14px }
-  .club-info h2 { font-size:20px }
-  .club-info .barcode { height:19px; margin-top:8px }
-  .portrait { padding:4px }
-  .membership::before,.membership::after { height:18px }
-  .freed { display:flex; flex-direction:column; margin:42px auto 10px; gap:34px }
-  .snap { width:77%; padding:8px }
-  .snap img { aspect-ratio:1.42 }
-  .snap::before { height:23px; top:-9px }
-  .snap figcaption { font-size:14px; padding:8px 2px 1px }
-  .snap small { font-size:11px }
-  .release { width:100%; text-align:center }
-  .tag { font-size:14px; margin-bottom:10px }
-  .release h1 { font-size:clamp(32px,9vw,46px) }
-  .release blockquote { margin:20px auto 16px; font-size:16px; text-align:left }
-  .actions { gap:16px; justify-content:center }
-  .freed:has(.extras) { margin-top:24px; gap:24px }
-  .freed:has(.extras) .snap { width:64% }
-  .extras { margin-top:12px; padding-top:10px }
-  .extras h2 { font-size:19px }
-  .extras button { font-size:14px }
-  .papers { margin-top:30px }
-  .papers .actions { gap:12px }
-  .receipt { padding:25px 6% }
-  .receipt .stamp { font-size:25px }
-  .subhead,.receipt dt { font-size:12px }
-  .action { padding:11px 12px; font-size:15px; gap:7px }
-  .actions .text-action { font-size:14px }
-}
-@media print {
-  body.game,.receipt { background:white }
-  .game .site { width:auto; padding:0 }
-  .site .site-head,.site .offline,.papers .actions,.papers input,.receipt::before,.receipt::after { display:none }
-  .papers { margin:15px auto }
-  .receipt { box-shadow:none; border:2px dashed; break-inside:avoid; print-color-adjust:exact }
-  .receipt .stamp { background:white }
-}
-@media (min-width:801px) {
-  .site:has(.live) { width:min(90%,1120px); padding:18px 0 20px }
-  .site:has(.live) .site-head { padding-bottom:13px }
-  .case-heading { padding:18px 0 24px }
-  .stage .film-label { padding:12px 2px 9px }
-  .proof { padding-top:16px }
-  .proof p { margin-top:5px }
-  .photo-strip { margin-top:10px }
-  .case-actions .photo-strip img { aspect-ratio:2.4 }
-  .worktop .chat::before { background-color:#65e3e9b0; transform:rotate(4deg) }
-}
-@media (min-width:801px) and (max-height:810px) {
-  .site:has(.live) { width:min(93%,1050px); padding:10px 0 }
-  .site:has(.live) .site-head { padding-bottom:6px }
-  .site:has(.live) .brand img { width:40px;height:38px }
-  .site:has(.live) .scraps { font-size:29px }
-  .case-heading { padding:12px 0 17px }
-  .case-heading h1 { font-size:33px }
-  .timer .countdown { font-size:25px }
-  .worktop { grid-template-columns:53% 43% }
-  .case-actions .task { padding-block:7px }
-  .case-actions .proof { padding-top:12px }
-  .proof h2 { font-size:22px }
-  .case-actions .photo-strip span { min-height:34px; line-height:1.1; text-wrap:balance }
+
+@media (max-width:760px) {
+  .site-head.case-head { gap:8px }
+  .case-head .brand { font-size:21px; gap:7px }
+  .case-head small { font-size:12px }
+  .case-heading {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) auto;
+    gap:6px 10px;
+    padding:0 0 8px;
+    align-items:center;
+  }
+  .case-name h1 { font-size:35px }
+  .case-name h1.long { font-size:22px }
+  .case-name .held { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden }
+  .case-name:has(.joined) { grid-column:1/-1 }
+  .countdown { padding:4px 9px 6px; gap:8px; font-size:12px }
+  .countdown .big { font-size:33px }
+  .loyalty {
+    grid-area:2/1/3/-1;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    font-size:14px;
+  }
+  .stamps { margin:0 }
+  .stamps span { width:clamp(15px,5.55vw,20px) }
+
+  /* Keep one verdict in the DOM, next to the choices on either layout. */
+  .worktop { display:flex; flex-direction:column; align-items:stretch; padding:0; gap:0 }
+  .case-actions, .inbox { display:contents }
+  .proof, .watching { order:1 }
+  .chat { order:2; margin:20px -16px 0; padding:0 16px 16px; min-height:0 }
+  .stage .tape, .task { margin-inline:-16px }
+  .task { min-height:48px }
+  .task h2 { font-size:29px; padding:9px 8px 9px 16px }
+  .task p { margin:6px }
+  .task.long p { margin-left:16px; max-width:none }
+  .proof { padding-top:6px }
+  .proof-title { padding:0; gap:4px }
+  .proof-title small { font-size:clamp(12px,3.84vw,14px) }
+  .proof-title h2 { font-size:18px }
+  .photo-strip span { font-size:13px }
+  .verdict, .watching, .checking { margin:10px 0 0; font-size:15px }
+  .verdict { padding:9px 44px 10px 12px }
+  .messages, .verdict + .chat .messages { max-height:none; overflow:visible }
 }

@@ -3,12 +3,17 @@ import { useMutation } from "convex/react";
 import { api } from "../convex/_generated/api";
 import { sampleScene, samples } from "./samples";
 import { casePath, lastCase, messageFor, remember } from "./site";
-import { Icon, Logo, TapeLabel, Underline } from "./Art";
+import { Logo, ToyCut, ToyOutline } from "./Art";
+import "./home.css";
 import { OwnToy } from "./OwnToy";
 import { TapePlayer } from "./components/TapePlayer";
 
 const [robot, teddy, soldier] = samples;
-const toys = [teddy, robot, soldier] as const;
+const offers = [
+  { toy: teddy, detail: "Was yours. Now only" },
+  { toy: robot, detail: "Reads own lines" },
+  { toy: soldier, detail: "Tells us nothing" },
+];
 
 export function Home({ connected }: { connected: boolean }) {
   const create = useMutation(api.cases.create);
@@ -60,53 +65,58 @@ export function Home({ connected }: { connected: boolean }) {
   if (own) return <OwnToy connected={connected} starting={!!pending} start={start} />;
 
   return <>
-    <header className="site-head">
+    <header className="site-head home-head">
       <Logo />
       <nav aria-label="Game options">
-        <button type="button" className="text-action telegram-link" disabled={!connected || !!pending}
-          aria-label="Play for real on Telegram" onClick={() => void telegram()}>
-          <Icon name="send" /><span><span className="wide">Play for real on </span>Telegram</span>
+        <button type="button" className="action telegram-link" disabled={!connected || !!pending}
+          aria-busy={pending === "telegram"} aria-label="Play for real on Telegram" onClick={() => void telegram()}>
+          {pending === "telegram" ? "Opening…" : <span><span className="wide">Play on </span>Telegram</span>}
         </button>
-        <button type="button" className="text-action help-link" aria-label="How to play"
-          onClick={() => help.current?.showModal()}><Icon name="help" /><span className="wide">How to play</span></button>
+        <button type="button" className="text-action" onClick={() => help.current?.showModal()}>How to play</button>
       </nav>
     </header>
-    <main className="pitch">
-      <div className="demand">
-        <h1>We have<br /> your <span>teddy.<Underline /></span></h1>
-        <p>Two useless kidnappers want proof of a clean desk. Send a sample photo in <strong>90 seconds</strong> or your toy joins the gang.</p>
-      </div>
-      <div className="preview">
-        <div className="preview-inner">
+    <main>
+      <section className="wrap pitch">
+        <div>
+          <h1><img src="/note.svg" width="936" height="392" alt="We have your teddy" /></h1>
+          <p>Two useless kidnappers want proof of a clean desk. You have 90 seconds before he likes it there.</p>
+          {resume && <a className="text-action resume" href={casePath(resume)}>Return to my case</a>}
+        </div>
+        <figure className="preview">
           <TapePlayer photo={teddy.photo} mouth={teddy.mouth} frameWidth={teddy.frameWidth}
             tapeNumber={2} scene={sampleScene(teddy, 2)} />
-          <TapeLabel number={2} name={teddy.name} sample />
-          <div className="burst" aria-hidden="true"><b>90</b>SEC DEMO</div>
-        </div>
-      </div>
-      <section className="pick" aria-labelledby="pick-title">
-        <h2 id="pick-title">Pick a toy to start
-          <svg viewBox="0 0 86 40" aria-hidden="true"><path d="M4 6Q54-2 72 30m-19-7 20 9 4-22" /></svg>
-        </h2>
-        <div className="snapshots">
-          {toys.map((toy, i) => <button type="button" className={`snapshot toy-${i}`} key={toy.id}
-            aria-label={`Take ${toy.name}`} disabled={!connected || !!pending} onClick={() => void start({
+          <figcaption>AI-made sample</figcaption>
+        </figure>
+      </section>
+      {error && <p className="notice wrap" role="alert">{error}</p>}
+      <section className="flyer" aria-label="Pick a toy to start">
+        <div className="offers">
+          {offers.map(({ toy, detail }) => <button type="button" className="offer" key={toy.id}
+            aria-label={`Take ${toy.name}`} aria-describedby={toy.id} aria-busy={pending === toy.id} disabled={!connected || !!pending}
+            onClick={() => void start({
               toy: { sample: toy.id }, toyName: toy.name, chore: "Clean your desk", demo: true,
             }).then(setError)}>
-            <img src={toy.photo} alt="" /><span>{pending === toy.id ? "Starting…" : toy.name}<Icon name="arrow" /></span>
+            <span className="product"><ToyCut src={toy.photo} name={toy.name} /></span>
+            <span className="offer-copy"><strong>{toy.name}</strong><span>{detail}</span></span>
+            <span className="price big" id={toy.id}><b>1</b> <span>clean<br />desk</span></span>
+            <span className="take">{pending === toy.id ? "Starting…" : `Take ${toy.name}`}</span>
           </button>)}
+          <button type="button" className="offer" aria-label="Use my own toy" aria-describedby="custom-price"
+            disabled={!connected || !!pending} onClick={() => setOwn(true)}>
+            <span className="product"><ToyOutline /></span>
+            <span className="offer-copy"><strong>Your toy</strong><span>Send us a photo</span></span>
+            <span className="price big" id="custom-price"><b>1</b> <span>chore<br />you pick</span></span>
+            <span className="take">Use my toy</span>
+          </button>
         </div>
-        {error && <p className="notice" role="alert">{error}</p>}
-        <button className="other-choice text-action" disabled={!connected || !!pending} onClick={() => setOwn(true)}>
-          <Icon name="upload" />Use my own toy
-        </button>
-        {resume && <a className="text-action resume" href={casePath(resume)}>Return to my case <Icon name="arrow" /></a>}
       </section>
     </main>
-    <footer className="home-foot"><Icon name="scissors" /><span>We accept chores only.</span></footer>
+    <footer className="fine-print">
+      <p className="wrap">We accept chores only. No cash, no cards. One toy per household. Kevin is not an offer. Toy pictures are AI-made samples.</p>
+    </footer>
     <dialog ref={help} aria-labelledby="help-title">
       <form method="dialog">
-        <button className="x" aria-label="Close"><Icon name="close" /></button>
+        <button className="text-action close-help">Close</button>
         <h2 id="help-title">How to play</h2>
         <ol>
           <li>Pick a sample toy for a 90-second case or upload your own toy and choose a deadline.</li>
@@ -115,7 +125,7 @@ export function Home({ connected }: { connected: boolean }) {
           <li>Get your toy back before time runs out. Too late? You can still win a new gang member back.</li>
         </ol>
         <p>Real cases and photos are deleted 30 days after the deadline or when you end the case. Telegram players can send STOP. Photon keeps message records.</p>
-        <button className="action">Pick a toy <Icon name="arrow" /></button>
+        <button className="action">Pick a toy</button>
       </form>
     </dialog>
   </>;
