@@ -176,4 +176,46 @@ An out-of-order tape job waited for Kevin’s earlier event and a delayed
 outbox entry. A missing upload fell back to text, and a late upload after
 STOP could not start a game. Tests also covered a joined toy won back by
 reply 3, punctuated commands, daily check exhaustion and automatic
-24-hour deletion. These are automated checks. The demo phone test is pending.
+24-hour deletion.
+
+### Demo phone check
+
+The tester reported tape playback, ordered messages with no duplicates,
+pictures, a successful reply 3 and an expired link after `Stop.`. The
+shared Groq counter stayed at three. After STOP there were no Telegram
+case or channel rows.
+
+In the first run, Photon marked Kevin's notes sent at 22.3 and 62.8
+seconds after the opening. Tape 2 went out at 44.8 seconds. A repeated
+DEMO kept the original clock. The first two recorded verdicts were sent
+at 35.7 and 46.6 seconds. The recorded release was sent at 66.9 seconds.
+A second demo opened at 79.6 seconds and its STOP was acknowledged at
+92.1 seconds. These are server send times relative to the first opening.
+
+The first phone report also mentioned tape 3, joining and a win-back.
+The outbox for that run shows an on-time release before either later
+milestone, with no matching tape 3 or membership send.
+
+### Quiet demo follow-up
+
+The tester waited for membership before replying 3 and confirmed the
+tape 3 and membership pictures, win-back and STOP. No missing, late or
+duplicate messages were reported. Photon marked one send for each of
+the eight events below, in the same order. All five pictures used the
+same teddy attachment. Times start at the opening outbox send. The
+game clock starts a little earlier, at case creation.
+
+| Event | Seconds after opening | Format |
+|---|---:|---|
+| Opening | 0 | Picture |
+| Kevin's aside | 22.187 | Text |
+| Tape 2 | 44.711 | Picture |
+| Kevin's warning | 62.669 | Text |
+| Tape 3 | 76.217 | Picture |
+| Joined the gang | 89.749 | Picture |
+| Recorded win-back | 101.247 | Picture |
+| STOP acknowledgement | 114.512 | Text |
+
+The daily Groq count was still three. No Telegram cases or channels
+remained after STOP. This win-back used a recorded proof. Acceptance
+of a fresh camera photo in Telegram remains untested.

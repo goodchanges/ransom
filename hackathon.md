@@ -13,7 +13,7 @@
 - **Auth:** Other
 - **AI models:** qwen/qwen3.8-27b
 - **Started:** 2026-12-23T15:01:35Z
-- **Last updated:** 2026-12-24T06:25:33Z
+- **Last updated:** 2026-12-24T06:34:15Z
 
 ## Partner evidence
 
@@ -126,4 +126,5 @@ The phone test exposed a combined reply saved as a toy name. The bot now quotes 
 Telegram players can send DEMO for a 90-second spoon case and reply 1, 2 or 3 for the site's recorded desk verdicts. The bot prepares the teddy before starting the clock and checks the previous Photon send to keep reminders in order (`convex/telegramDemo.ts`, `convex/telegramDelivery.ts`).
 Punctuated commands work throughout setup and play. The bot handles conversational name replies, more deadline formats, Kevin labels and exhausted photo allowances (`convex/agent.ts`, `convex/lib/telegramTime.ts`).
 Simulated games used zero Groq calls for the numbered choices. Tests covered slow uploads, out-of-order jobs, STOP, joining, winning back and 24-hour cleanup. All 350 tests, type checking and the build passed.
-Development was updated. Chrome verified the hosted teddy, Telegram button and case route at 360×740 and 1366×768. The three-minute demo phone test is pending (`docs/telegram-test.md`).
+Development was updated. Chrome verified the hosted teddy, Telegram button and case route at 360×740 and 1366×768. Phone tests confirmed tape playback and a recorded release at 66.9 seconds.
+In a separate quiet run Photon sent tape 3, membership and a recorded win-back at 76.217, 89.749 and 101.247 seconds after opening. The phone report agreed. STOP removed the case and the shared Groq counter stayed at three. Live acceptance of fresh Telegram photos remains untested (`docs/photon-findings.md`).
