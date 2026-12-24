@@ -4,7 +4,7 @@
 - **Event:** Build Break
 - **What it does:** A chore game where a toy joins a gang if time runs out and can still be won back with proof.
 - **Live app:** https://mild-civet-131.convex.site
-- **Repo:** none
+- **Repo:** https://github.com/goodchanges/ransom
 - **Frontend:** Convex static hosting
 - **Convex deployment:** https://mild-civet-131.convex.cloud
 - **Components:** @photon-ai/convex, @convex-dev/static-hosting
