@@ -13,7 +13,7 @@
 - **Auth:** Other
 - **AI models:** qwen/qwen3.8-27b
 - **Started:** 2026-12-23T15:01:35Z
-- **Last updated:** 2026-12-24T08:03:29Z
+- **Last updated:** 2026-12-24T08:10:46Z
 
 ## Partner evidence
 
@@ -153,3 +153,11 @@ Step 9b gave the game a supermarket flyer layout. The offers use the original to
 Published the frontend to development only. The hosted bundle, font, headline and 1200×630 link image matched the build. Chrome checks covered 1366×768, 1920×1080, 768×1024 and 360×740, including names of two and 48 characters and a 160-character chore. Both rejections kept the verdict and all three photos in view on the phone and laptop. Keyboard, reduced motion, delayed font load and one-page print checks passed. The Telegram read-only layout used a local fixture.
 
 Three development photo checks covered an uploaded teddy and two desk proofs. The first long chore was rejected. A different 160-character chore matched the photo and won the toy back. No test cases remained. Type checking, all 362 tests and the build passed. Production was left unchanged.
+
+### 2026-12-24 - 7468c82
+
+Published the approved Step 9b frontend to production with `npx @convex-dev/static-hosting upload --build --prod`. The working tree was clean before deployment. Type checking, all 362 tests in 19 files, the build and `git diff --check` passed. Environment settings and Photon destinations stayed unchanged.
+
+Chrome at 1366×768 and 360×740 loaded the live home page and connected only to the production Convex backend. At both sizes, two recorded proofs were rejected. The tape skips led to membership card 003, then the third proof won Mr. Buttons back. The release papers showed “Won back” and hid the controls for printing. Both test cases were ended and their case and paper links expired.
+
+The hosted files matched the production build. Open Graph and Twitter pointed to the same 1200×630 image, which loaded at both sizes. An unsigned POST to `/photon/webhook` returned HTTP 401. The tests used no Groq checks and the daily counter stayed unchanged.
