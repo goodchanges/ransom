@@ -1,3 +1,5 @@
+import { deskChoices } from "../src/samples";
+import { prepareDemo } from "./telegramDemo";
 import type { Turn } from "@photon-ai/convex";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
@@ -11,12 +13,15 @@ import { photon, TELEGRAM_BOT_USERNAME } from "./photon";
 import { cancelPending, removeCase, saveStep } from "./schedule";
 import { day, digest, throttle } from "./usage";
 
+const demoOffer = "No toy nearby? Reply DEMO for a 90-second game with Mr. Buttons.";
 const intro = "This is a game. We accept chores only. Never money. STOP ends the game and deletes your case and photos.\n\n" +
   "Photos go to Groq for checks. Toys and objects only. No people, pets or private papers. " +
-  "We delete refused photos immediately, unused toys after 15 minutes, proof within 24 hours and cases 30 days after the deadline. " +
-  "Photon keeps message records.\n\nSend one photo of your toy. Kevin has cleared a chair.";
+  "We delete refused photos immediately, unused toys after 15 minutes, proofs within 24 hours, demos after 24 hours " +
+  "and real cases 30 days after the deadline. Photon keeps message records.\n\n" +
+  "Send one photo of your toy. Kevin has cleared a chair.";
 const help = "HELP for this note. STATUS for the case. HONOUR after two unsuccessful tries. " +
   "STOP ends the game and deletes your case and photos. Photon keeps message records.";
+const preparing = "Kevin: just getting the blue blanket for Mr. Buttons.";
 const stopped = "This game has ended. Your case and photos are deleted. Photon keeps message records. Send /start to play again.";
 const waiting = "The Boss is finding his glasses.";
 const plain = (text: string) => ({ type: "text", format: "plain", text }) as const;
@@ -83,12 +88,13 @@ export async function setupTimer(ctx: MutationCtx, chat: Chat) {
 }
 
 export function namePrompt(name: string) {
-  return `Kevin suggests "${name}". Is that right? Reply YES or send a different name.`;
+  return `Kevin: how about "${name}"? Reply YES or send a different name.`;
 }
 
 function prompt(chat: Chat) {
   if (chat.pendingId) return waiting;
   switch (chat.step) {
+    case "preparing": return preparing;
     case "name": return chat.toyName ? namePrompt(chat.toyName) : "What is your toy's name?";
     case "chore": return "What chore will you do? Describe it in one short line.";
     case "deadline": return deadlinePrompt;
@@ -100,12 +106,13 @@ function prompt(chat: Chat) {
 function status(row: Case) {
   const s = row.story;
   const link = `${env.CONVEX_SITE_URL}/case/${row.viewToken}`;
-  if (s.status === "freed") return `${s.toyName} is free. Send NEW to delete this case and start again.\n${link}`;
+  if (s.status === "freed") return `${s.toyName} is free. Send NEW or DEMO to replace this case.\n${link}`;
   const left = Math.max(0, Math.ceil((s.deadlineAt - Date.now()) / 60_000));
+  const time = row.demo ? Math.max(0, Math.ceil((s.deadlineAt - Date.now()) / 1000)) + " sec" : left + " min";
   const clock = s.status === "joined" ? "Joined the gang. You can still win them back."
-    : `Held. ${left} min left. Loyalty ${Math.round(loyaltyAt(s, Date.now()))}%.`;
+    : `Held. ${time} left. Loyalty ${Math.round(loyaltyAt(s, Date.now()))}%.`;
   const action = s.pendingProof ? waiting : `Send a photo with a ${s.proofObject}.`;
-  return `${s.toyName}: ${clock}\n${s.chore}. ${action}${canReleaseOnHonour(s) ? " Or reply HONOUR." : ""}\n${link}`;
+  return `${s.toyName}: ${clock}\n${s.chore}. ${action}${row.demo ? " Or reply 1, 2 or 3 for a recorded sample." : ""}${canReleaseOnHonour(s) ? " Or reply HONOUR." : ""}\n${link}`;
 }
 
 async function requestPhoto(ctx: MutationCtx, chat: Chat, row: Case | null, attachmentId: string) {
@@ -127,15 +134,22 @@ async function requestPhoto(ctx: MutationCtx, chat: Chat, row: Case | null, atta
   return waiting;
 }
 
-async function nextText(ctx: MutationCtx, chat: Chat, text: string) {
-  // A standalone confirmation followed by more text is ambiguous. Keep
-  // the approved toy and its suggested name until a single reply resolves it.
-  if (chat.step === "name" && /^(?:yes|ok)[^\p{L}\p{M}\p{N}_]/iu.test(text)) {
+// Normalise the command only. Keep punctuation, case and spaces in names
+// and chores, and preserve the separator before a start code.
+function commandText(text: string) {
+  return text.trim().replace(/^\/\s*/u, "").replace(/[\s\p{P}]+$/u, "").replace(/\s+/gu, " ").toUpperCase();
+}
+
+const yes = /^(?:YES|OK|YEAH|YEP|OKAY|SURE)$/;
+async function nextText(ctx: MutationCtx, chat: Chat, text: string, command: string) {
+  const confirms = yes.test(command);
+  if (chat.step === "name" && command === "NO") return "What name should we use instead? Send just the name.";
+  if (chat.step === "name" && !confirms && /^(?:yes|ok|yeah|yep|okay|sure)[^\p{L}\p{M}\p{N}_]/iu.test(text)) {
     return "Reply YES on its own, or send just the name.";
   }
   if (!text || /[\p{Cc}\p{Cf}]/u.test(text) || !/[\p{L}\p{N}]/u.test(text)) return prompt(chat);
   if (chat.step === "name") {
-    const toyName = /^(yes|ok)$/i.test(text) ? chat.toyName : text;
+    const toyName = confirms ? chat.toyName : text;
     if (!toyName || toyName.length > 48) return "Kevin needs a name of at most 48 characters.";
     await ctx.db.patch(chat._id, { step: "chore", toyName });
     return prompt({ ...chat, step: "chore" });
@@ -187,16 +201,27 @@ async function advance(ctx: MutationCtx, input: { spaceId: string; direct: boole
     await clearSetup(ctx, chat);
     chat = null;
   }
-  const command = text.replace(/^\//, "").toUpperCase();
-  const start = /^\/start(?:\s+(\S+))?$/i.exec(text);
-  if (start?.[1] && !await redeem(ctx, start[1])) {
-    return chat ? null : "This is a game. We accept chores only. Never money. STOP ends the game and deletes your case and photos. " +
-      "That invitation expired or was used. Send /start for a new game.";
+  const normalized = commandText(text);
+  const command = normalized.replaceAll(" ", "");
+  const start = /^START(?: (\S+))?$/.exec(normalized);
+  if (start?.[1] && !await redeem(ctx, start[1].toLowerCase())) {
+    return chat ? null : intro + "\nThat invitation expired or was used. Send /start for a new game.\n\n" + demoOffer;
   }
   let row = chat?.caseId ? await ctx.db.get(chat.caseId) : null;
   if (row && chat) {
     if (row.channelId !== chat._id || !chat.ownerToken) throw new Error("Missing owner");
     row = await owned(ctx, { viewToken: row.viewToken, ownerToken: chat.ownerToken });
+  }
+  if (command === "DEMO") {
+    if (chat?.step === "preparing") return null;
+    if (row && row.story.status !== "freed") {
+      return row.demo ? "Mr. Buttons is already with us. Send STATUS for the case."
+        : "One case at a time. Send STOP to end it first.";
+    }
+    if (row) await removeCase(ctx, row);
+    else if (chat) await clearSetup(ctx, chat);
+    await prepareDemo(ctx, spaceId);
+    return null;
   }
   if (command === "STOP" || command === "NEW") {
     if (command === "NEW" && row && row.story.status !== "freed") return "One case at a time. Send STOP to end it first.";
@@ -208,12 +233,21 @@ async function advance(ctx: MutationCtx, input: { spaceId: string; direct: boole
   if (!chat) {
     const id = await ctx.db.insert("channels", { telegramId: spaceId, step: "toy" });
     await setupTimer(ctx, (await ctx.db.get(id))!);
-    return intro + (command === "HELP" ? "\n" + help : "");
+    return intro + (command === "HELP" ? "\n" + help : "") + "\n\n" + demoOffer;
   }
   if (command === "HELP") return help + "\n" + (row ? status(row) : prompt(chat));
-  if (command === "STATUS" || start) return row ? status(row) : prompt(chat);
+  if (command === "STATUS" || command === "START" || start) return row ? status(row) : prompt(chat);
+  if (chat.step === "preparing") return preparing;
   if (row?.story.status === "freed") return status(row);
   if (chat.pendingUntil && chat.pendingUntil > Date.now()) return waiting;
+  if (/^[123]$/.test(command)) {
+    if (!row?.demo) return row ? "Numbered photos are for DEMO only. Send a fresh proof photo."
+      : "Numbered photos are for DEMO only. " + prompt(chat);
+    if (row.story.pendingProof && Date.now() < proofExpiresAt(row.story.pendingProof.submittedAt)) return waiting;
+    await beginCheck(ctx, row, deskChoices[Number(command) - 1]![0], await digest(spaceId));
+    return null;
+  }
+  if (command === "HONOUR" && !row) return prompt(chat);
   if (row && command === "HONOUR") {
     const step = applyAction(row.story, { type: "honour" }, Date.now());
     await saveStep(ctx, row, step);
@@ -223,7 +257,7 @@ async function advance(ctx: MutationCtx, input: { spaceId: string; direct: boole
     if (chat.step !== "toy" && !row) return "Put the camera down for a moment. " + prompt(chat);
     return requestPhoto(ctx, chat, row, attachmentId);
   }
-  return row ? status(row) : nextText(ctx, chat, text);
+  return row ? status(row) : nextText(ctx, chat, text, command);
 }
 
 // One transaction claims the message, advances the conversation and enqueues

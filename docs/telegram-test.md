@@ -1,4 +1,23 @@
-# A ten-minute Telegram game
+# Telegram phone checks
+
+## Three-minute demo
+
+Use a private chat with no active case. Send each reply as its own
+message. This test needs no photos and makes no Groq requests.
+Start the timer when the opening picture arrives.
+
+| When | Action and expected result |
+|---|---|
+| Setup | Send **/start**. The last line offers the 90-second game. Send **DEMO**. Mr. Buttons appears with a spoon request, a tape link and three file choices. |
+| 0–20 s | Send **demo!** once more. The case should keep its original clock. Reply **1** and wait for the recorded messy-desk verdict. Then reply **2** for the missing spoon. Leave HONOUR unused. |
+| 22½–77 s | Stay quiet. Expect a line starting with **Kevin:** around 22½ s, tape 2 with a picture at 45 s, another Kevin line at 63 s and tape 3 with a picture at 76½ s. |
+| 90–115 s | Let Mr. Buttons join. Check the picture and reply **3**. Expect a recorded win-back with the teddy picture. |
+| 115–175 s | Start another **DEMO** and send **Stop.** as soon as the new picture arrives. Open that case link. It should say the case expired. Wait 30 seconds and check that Kevin stays quiet. |
+
+Report missing pictures, unexpected order, duplicates and any reply that
+failed. Do not share private links or identifiers.
+
+## Ten-minute real game
 
 Use the existing private bot chat. Have a toy and a small chore ready. A tidy desk works well. Leave people, pets, personal papers and readable screens out of both photos. Send photos as photos. Groq checks them. Photon retains message records even after STOP.
 

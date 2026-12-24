@@ -52,8 +52,9 @@ export default defineSchema({
   // Only the verified webhook can create a chat. Credentials are server-only.
   channels: defineTable({
     telegramId: v.string(), caseId: v.optional(caseId), ownerToken: v.optional(v.string()),
-    step: v.optional(v.union(...(["toy", "name", "chore", "deadline", "zone", "active", "declined"] as const)
+    step: v.optional(v.union(...(["toy", "name", "chore", "deadline", "zone", "preparing", "active", "declined"] as const)
       .map(step => v.literal(step)))),
+    demoPicture: v.optional(v.string()), lastSend: v.optional(v.string()), lastSequence: v.optional(v.number()),
     ticket: v.optional(v.string()), mouth: v.optional(mouth), toyName: v.optional(v.string()),
     chore: v.optional(v.string()), localTime: v.optional(v.string()),
     pendingId: v.optional(v.string()), pendingUntil: v.optional(v.number()),

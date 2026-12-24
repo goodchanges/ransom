@@ -4,7 +4,8 @@ import type { Doc } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx } from "./_generated/server";
 import { namePrompt, setupTimer } from "./agent";
 import { stageApproved } from "./cases";
-import { lostGlasses } from "./lib/lines";
+import { asleep, lostGlasses } from "./lib/lines";
+import { telegramAsleep } from "./lib/telegramLines";
 import { photon } from "./photon";
 import { cancelPending } from "./schedule";
 import { mouth } from "./schema";
@@ -60,7 +61,7 @@ export const finishToy = internalMutation({
   handler: async (ctx, { channelId, requestId, result }): Promise<void> => {
     const chat = await ctx.db.get(channelId);
     if (chat?.step !== "toy" || chat.pendingId !== requestId || Date.now() >= (chat.pendingUntil ?? 0)) return;
-    if (!result.ok) return release(ctx, chat, result.message);
+    if (!result.ok) return release(ctx, chat, result.message === asleep ? telegramAsleep : result.message);
     const ticket = await stageApproved(ctx, result.jpeg);
     await setupTimer(ctx, chat);
     await ctx.db.patch(channelId, { step: "name", ticket, toyName: result.suggestedName, mouth: result.mouth });

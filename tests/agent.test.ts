@@ -449,6 +449,287 @@ it("processes a complete private game with only the network and Photon transport
   expect(await t.run(ctx => ctx.db.system.query("_storage").first())).toBeNull();
 });
 
+
+function demoSetup() {
+  const game = setup();
+  const outbox = vi.spyOn(photon, "listOutbox").mockResolvedValue([]);
+  const fetchSample = vi.fn<typeof fetch>(async url => {
+    if (url !== site + "/samples/toy-2.jpg") throw new Error("Unexpected request");
+    return new Response(jpeg, { headers: { "Content-Type": "image/jpeg" } });
+  });
+  vi.stubGlobal("fetch", fetchSample);
+  const begin = async () => { await game.receive("DEMO"); await game.advance(); };
+  const content = () => game.messages().map(({ content }) => {
+    if (content.type === "attachment") return content.metadata?.caption?.text ?? "";
+    return content.type === "text" ? content.text : "";
+  });
+  return { ...game, outbox, fetchSample, begin, content };
+}
+
+it("offers DEMO at first contact and creates one private spoon case from two DEMO messages", async () => {
+  const { receive, advance, content, row, kinds, messages, fetchSample, upload, toy, proof } = demoSetup();
+  await receive("/start");
+  expect(content()[0]).toMatch(/No toy nearby\? Reply DEMO for a 90-second game with Mr\. Buttons\.$/);
+  expect(content()[0]).toContain("demos after 24 hours");
+  await Promise.all([receive("  /dEmO...  "), receive("demo!")]);
+  await advance();
+  const game = (await row())!;
+  expect(game).toMatchObject({
+    demo: true, story: { toyName: "Mr. Buttons", chore: "Clean my desk", proofObject: "spoon", toyPhoto: "/samples/toy-2.jpg" },
+  });
+  expect(game.story.deadlineAt - game.story.startAt).toBe(90_000);
+  expect(game.toyFile).toBeUndefined();
+  expect(messages().at(-1)?.content).toMatchObject({ type: "attachment", attachmentId: "mock-picture" });
+  for (const label of ["90 seconds", "spoon", "1. desk.jpg", "2. desk final.jpg", "3. desk final FINAL.jpg",
+    "demos after 24 hours", site + "/case/" + game.viewToken]) {
+    expect(content().at(-1)).toContain(label);
+  }
+  await receive("DEMO");
+  expect((await row())?._id).toBe(game._id);
+  expect(await kinds()).toEqual(["opening", "tape1"]);
+  expect(fetchSample).toHaveBeenCalledOnce();
+  expect(upload).toHaveBeenCalledOnce();
+  expect(toy).not.toHaveBeenCalled();
+  expect(proof).not.toHaveBeenCalled();
+});
+
+it("plays 1, 2, 3 with recorded observations only, then starts a fresh demo after release", async () => {
+  const { t, begin, receive, advance, row, kinds, content, messages, fetchSample, toy, proof, download } = demoSetup();
+  await begin();
+  const game = (await row())!;
+  for (const [reply, kind, tries] of [
+    ["1.", "choreIncomplete", 1], [" 2 ", "objectMissing", 2], ["3!", "accepted", 2],
+  ] as const) {
+    await receive(reply, "proof-" + kind);
+    await receive(reply, "proof-" + kind);
+    await advance();
+    expect((await row())?.story.tries).toBe(tries);
+    expect((await kinds()).filter(name => name === kind)).toHaveLength(1);
+    expect(content().at(-1)).toMatch(/^Recorded verdict\n/);
+    expect(content().at(-1)).not.toContain("Boss:");
+  }
+  expect((await row())?.story.release).toBe("onTime");
+  expect(messages().at(-1)?.content).toMatchObject({ type: "attachment", attachmentId: "mock-picture" });
+  expect(content().filter(text => text.startsWith("Recorded verdict"))).toHaveLength(3);
+  const events = await t.query(api.cases.events, { viewToken: game.viewToken });
+  expect(events.filter(e => "recorded" in e && e.recorded).map(e => e.kind))
+    .toEqual(["choreIncomplete", "objectMissing", "accepted"]);
+  expect(JSON.stringify(events)).not.toContain("mock-picture");
+  expect(toy).not.toHaveBeenCalled();
+  expect(proof).not.toHaveBeenCalled();
+  expect(download).not.toHaveBeenCalled();
+  expect(fetchSample).toHaveBeenCalledOnce();
+  expect(await t.run(ctx => ctx.db.query("usage").withIndex("by_key", q => q.eq("key", "daily:groq")).first())).toBeNull();
+  await begin();
+  expect((await row())?._id).not.toBe(game._id);
+  expect((await row())?.story.status).toBe("held");
+  expect(await t.query(api.cases.get, { viewToken: game.viewToken })).toBeNull();
+});
+
+it("uses one prepared teddy and sends both Kevin lines, both tapes, membership and a win-back in order", async () => {
+  const { begin, row, receive, advance, upload, messages, content, proof } = demoSetup();
+  await begin();
+  const game = (await row())!;
+  for (const offset of [22_500, 45_000, 63_000, 76_500, 90_000]) {
+    await advance(game.story.startAt + offset - Date.now());
+  }
+  expect((await row())?.story.status).toBe("joined");
+  await receive("demo");
+  expect((await row())?._id).toBe(game._id);
+  await receive("3");
+  await advance();
+  expect((await row())?.story.release).toBe("wonBack");
+  const lines = content();
+  expect(lines[0]).toContain("Watch tape 1");
+  expect(lines[1]).toMatch(/^Kevin: /);
+  expect(lines[2]).toMatch(/^Tape 2/);
+  expect(lines[3]).toMatch(/^Kevin: /);
+  expect(lines[4]).toMatch(/^Tape 3/);
+  expect(lines[5]).toContain("joined");
+  expect(lines.at(-1)).toMatch(/^Recorded verdict/);
+  for (const i of [0, 2, 4, 5, 7]) {
+    expect(messages()[i]?.content).toMatchObject({ type: "attachment", attachmentId: "mock-picture" });
+    expect(lines[i]).toContain(site + "/case/" + game.viewToken);
+  }
+  expect(upload).toHaveBeenCalledOnce();
+  expect(proof).not.toHaveBeenCalled();
+});
+
+it("uses a live photo in a demo without marking the result recorded", async () => {
+  const { begin, receive, advance, proof, row, content } = demoSetup();
+  await begin();
+  await receive(photo);
+  await advance();
+  expect(proof).toHaveBeenCalledOnce();
+  expect((await row())?.story.release).toBe("onTime");
+  expect(content().at(-1)).not.toContain("Recorded verdict");
+});
+
+it("guards all three numbered choices outside a demo and cannot replace a live real case", async () => {
+  const { start, receive, row, chats, proof, kinds, advance, toy } = demoSetup();
+  await receive("/start");
+  await receive(photo);
+  await advance();
+  for (const number of ["1", "2", "3"]) await receive(number);
+  expect(await chats()).toMatchObject({ step: "name", toyName: "Mr. Buttons" });
+  await receive("STOP!");
+  await start("an hour");
+  const real = (await row())!;
+  for (const command of ["1", "2", "3.", "DEMO!"]) await receive(command);
+  await advance();
+  expect((await row())?._id).toBe(real._id);
+  expect(real.demo).toBe(false);
+  expect(await kinds()).toEqual(["opening", "tape1"]);
+  expect(proof).not.toHaveBeenCalled();
+  expect(toy).toHaveBeenCalledTimes(2);
+});
+
+it("cancels abandoned setup on DEMO and stops all reminders on a punctuated STOP", async () => {
+  const { t, receive, begin, advance, chats, row, messages, kinds } = demoSetup();
+  await receive("/start");
+  await receive(photo);
+  await advance();
+  expect(await t.run(ctx => ctx.db.query("checkedToys").first())).toBeTruthy();
+  await begin();
+  expect(await t.run(ctx => ctx.db.query("checkedToys").first())).toBeNull();
+  expect(await t.run(ctx => ctx.db.system.query("_storage").first())).toBeNull();
+  expect((await row())?.demo).toBe(true);
+  await advance(23_000);
+  await receive(" /StOp  ! ");
+  const count = messages().length;
+  await advance(95_000);
+  expect(messages()).toHaveLength(count);
+  expect(await row()).toBeNull();
+  expect(await chats()).toBeNull();
+  expect(await kinds()).toEqual([]);
+});
+
+it("explains daily exhaustion differently during setup and a held case", async () => {
+  const { toy, proof, receive, advance, content, row } = demoSetup();
+  const { asleep } = await import("../convex/lib/lines");
+  toy.mockResolvedValueOnce({ ok: false, message: asleep });
+  await receive("/start");
+  await receive(photo);
+  await advance();
+  expect(content().at(-1)).toBe("The gang is asleep. Try again tomorrow, or reply DEMO to play with Mr. Buttons.");
+  await receive("DEMO");
+  await advance();
+  proof.mockResolvedValueOnce({ result: { kind: "failed" }, unavailable: true });
+  await receive(photo);
+  await advance();
+  const reply = content().at(-1)!;
+  expect(reply).toContain("No try used");
+  expect(reply).toMatch(/tomorrow/i);
+  expect(reply).toMatch(/win.*back.*join/i);
+  expect(reply).not.toContain("Try a sample toy");
+  expect((await row())?.story.tries).toBe(0);
+});
+
+
+it("keeps a slow teddy upload off the clock and never uploads again at a tape boundary", async () => {
+  const { receive, advance, upload, row, content, send } = demoSetup();
+  const queuedAt = Date.now();
+  upload.mockImplementationOnce(async () => {
+    vi.setSystemTime(Date.now() + 9000);
+    return "slow-picture";
+  });
+  await receive("DEMO");
+  expect(await row()).toBeNull();
+  await advance();
+  const game = (await row())!;
+  expect(game.story.startAt).toBeGreaterThanOrEqual(queuedAt + 9000);
+  expect(game.story.deadlineAt - game.story.startAt).toBe(90_000);
+  await advance(game.story.startAt + 22_500 - Date.now());
+  await advance(game.story.startAt + 45_000 - Date.now());
+  expect(content().at(-1)).toMatch(/^Tape 2/);
+  expect(send.mock.calls.at(-1)?.[1].content).toMatchObject({ attachmentId: "slow-picture" });
+  expect(Date.now() - game.story.startAt).toBeLessThan(45_010);
+  expect(upload).toHaveBeenCalledOnce();
+});
+
+it("orders delayed jobs by sequence, then waits for the preceding Photon send", async () => {
+  const { t, begin, row, content, outbox, advance } = demoSetup();
+  await begin();
+  const game = (await row())!;
+  vi.setSystemTime(game.story.startAt + 45_000);
+  await t.mutation(internal.schedule.tick, {
+    caseId: game._id, action: { type: "tape", tape: 2 }, startAt: game.story.startAt,
+  });
+  const events = await t.run(ctx => ctx.db.query("events").collect());
+  const tape = events.find(e => e.kind === "tape2")!;
+  const aside = events.find(e => e.kind === "aside")!;
+  // Run the tape job before Kevin's earlier job gets a chance to dispatch.
+  await t.mutation(internal.telegramDelivery.dispatch, { eventId: tape._id });
+  expect(content()).toHaveLength(1);
+  await t.mutation(internal.telegramDelivery.dispatch, { eventId: aside._id });
+  expect(content().at(-1)).toMatch(/^Kevin: /);
+  outbox.mockResolvedValue([{ idempotencyKey: "mock", status: "sending", attempts: 1,
+    queuedAt: Date.now(), kind: "sendMessage" }]);
+  await advance(550);
+  expect(content()).toHaveLength(2);
+  outbox.mockResolvedValue([{ idempotencyKey: "mock", status: "sent", attempts: 1,
+    queuedAt: Date.now(), kind: "sendMessage", sentAt: Date.now() }]);
+  await advance(550);
+  expect(content()).toHaveLength(3);
+  expect(content().at(-1)).toMatch(/^Tape 2/);
+});
+
+it("STOP invalidates the preparation and prevents a late upload from opening a case", async () => {
+  const { t, receive, chats, advance, row, content } = demoSetup();
+  await receive("DEMO");
+  const chat = (await chats())!;
+  expect(chat.step).toBe("preparing");
+  await receive("Stop.");
+  await t.mutation(internal.telegramDemo.start, { channelId: chat._id, picture: "late" });
+  await advance(91_000);
+  expect(await row()).toBeNull();
+  expect(await chats()).toBeNull();
+  expect(content()).toHaveLength(1);
+  expect(content()[0]).toContain("deleted");
+});
+
+it("starts once with a link if picture preparation dies and ignores the late picture", async () => {
+  const { t, receive, chats, advance, row, content } = demoSetup();
+  await receive("DEMO");
+  const chat = (await chats())!;
+  await t.run(ctx => ctx.scheduler.cancel(chat.photoJob!));
+  await advance(15_000);
+  const game = (await row())!;
+  expect(game.story.deadlineAt - game.story.startAt).toBe(90_000);
+  await t.mutation(internal.telegramDemo.start, { channelId: chat._id, picture: "late" });
+  await advance();
+  expect((await row())?._id).toBe(game._id);
+  expect(content()).toHaveLength(1);
+  expect(content()[0]).toContain(site + "/case/" + game.viewToken);
+});
+
+it("deletes a demo and its Telegram link at 24 hours even if the toy joined", async () => {
+  const { t, begin, advance, row, chats, kinds } = demoSetup();
+  await begin();
+  const game = (await row())!;
+  await advance(90_000);
+  expect((await row())?.story.status).toBe("joined");
+  vi.setSystemTime(Math.floor(game._creationTime) + 86_400_000 - 1);
+  await t.mutation(internal.schedule.deleteDemo, { caseId: game._id });
+  expect(await row()).toBeTruthy();
+  vi.setSystemTime(Date.now() + 1);
+  await t.mutation(internal.schedule.deleteDemo, { caseId: game._id });
+  expect(await row()).toBeNull();
+  expect(await chats()).toBeNull();
+  expect(await kinds()).toEqual([]);
+});
+
+it("accepts HONOUR with mixed case and punctuation in a demo and labels no honour outcome recorded", async () => {
+  const { begin, advance, receive, row, content } = demoSetup();
+  await begin();
+  for (const text of ["1", "2", " /hOnOuR ?! "]) {
+    await receive(text);
+    await advance();
+  }
+  expect((await row())?.story.status).toBe("freed");
+  expect(content().at(-1)).not.toContain("Recorded verdict");
+});
+
 it("completes turns even on a failed outbox write and failed error reply", async () => {
   const { receive, complete, send } = setup();
   send.mockRejectedValue(new Error("unavailable"));

@@ -50,7 +50,11 @@ export async function saveStep(ctx: MutationCtx, row: Case, step: ReturnType<typ
     }
     // The opening doubles as tape 1. An honour offer accompanies the second verdict.
     if (row.channelId && kind !== "tape1" && kind !== "honourOffered") {
-      const delivery = await ctx.scheduler.runAfter(0, internal.telegramDelivery.deliver, { eventId });
+      // The demo picture is ready before the clock starts. No network work
+      // belongs on the timer path.
+      const delivery = row.demo
+        ? await ctx.scheduler.runAfter(0, internal.telegramDelivery.dispatch, { eventId })
+        : await ctx.scheduler.runAfter(0, internal.telegramDelivery.deliver, { eventId });
       await ctx.db.patch(eventId, { delivery });
     }
   }

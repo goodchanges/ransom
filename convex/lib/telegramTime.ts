@@ -53,12 +53,17 @@ function offsetFor(zone: string) {
 }
 
 export function parseDeadline(value: string, now: number, zone?: string): Deadline {
-  const text = value.trim().toLowerCase().replace(/\s+/g, " ");
-  const relative = /^(?:in )?(\d{1,5})\s*(h|hr|hrs|hours?|m|mins?|minutes?)$/.exec(text);
-  if (relative) return duration(Number(relative[1]) * (relative[2]!.startsWith("h") ? 60 : 1) * minute);
+  const text = value.trim().toLowerCase().replace(/\s+/g, " ").replace(/\.$/, "");
+  if (/^(?:in )?an hour$/.test(text)) return duration(60 * minute);
+  if (/^(?:in )?half an hour$/.test(text)) return duration(30 * minute);
+  const relative = /^(?:in )?(\d{1,5})\s*(days?|h|hr|hrs|hours?|m|mins?|minutes?)$/.exec(text);
+  if (relative) {
+    const unit = relative[2]![0];
+    return duration(Number(relative[1]) * (unit === "d" ? day : unit === "h" ? 60 * minute : minute));
+  }
 
   const midnight = text === "tonight" || text === "tomorrow";
-  const time = /^(?:(today|tonight|tomorrow) )?(?:at )?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?$/.exec(text);
+  const time = /^(?:(today|tonight|tomorrow) )?(?:(?:at|by) )?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?$/.exec(text);
   let days = text === "tomorrow" ? 2 : 1;
   let minutes = 0;
   if (!midnight) {

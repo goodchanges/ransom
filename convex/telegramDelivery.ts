@@ -1,3 +1,5 @@
+import { deskChoices } from "../src/samples";
+import { telegramVerdict } from "./lib/telegramLines";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -30,8 +32,10 @@ async function eligible(ctx: QueryCtx, id: Id<"events">, now: number) {
   if (kind === "joined" && status !== "joined") return null;
   if ((kind === "aside" || kind === "warning" || kind === "opening" || "scene" in event)
       && (status !== "held" || now >= deadlineAt)) return null;
-  return { row, event, spaceId: chat.telegramId };
+  return { row, event, chat };
 }
+
+const choices = deskChoices.map(([, name], i) => `${i + 1}. ${name}`).join("\n");
 
 function caption(row: Doc<"cases">, event: Event) {
   const link = `${env.CONVEX_SITE_URL}/case/${row.viewToken}`;
@@ -40,11 +44,19 @@ function caption(row: Doc<"cases">, event: Event) {
       : "Tape 3. We may have lost control of the interview.";
     return `${teaser}\n${link}`;
   }
-  if (event.kind === "opening") return `${event.text}\nWatch tape 1 here.\n${link}`;
-  if (ending(event.kind)) return `${event.text}\n${link}\nSend NEW to delete this case and play again.`;
-  if (event.kind === "joined") return `${event.text}\n${link}`;
-  if (event.speaker === "Kevin") return event.text;
-  return event.text + (canReleaseOnHonour(row.story) ? " Done the job? Reply HONOUR." : "");
+  if (event.kind === "opening") {
+    const opening = `${event.text}\nWatch tape 1 here.\n${link}`;
+    if (!row.demo) return opening;
+    return opening + "\n\n90 seconds. Reply with a number for a recorded desk photo.\n" + choices +
+      "\nOr send a real photo. Groq checks uploads. Toys and objects only. No people, pets or private papers. " +
+      "We delete refused photos immediately, proofs within 24 hours and demos after 24 hours.\n" +
+      "Chores only. Never money. STOP ends the game and deletes your case and photos. Photon keeps message records.";
+  }
+  if (event.speaker === "Kevin") return `Kevin: ${event.text}`;
+  const text = (event.recorded ? "Recorded verdict\n" : "") + telegramVerdict(event.text);
+  if (ending(event.kind)) return `${text}\n${link}\nSend NEW or DEMO to replace this case.`;
+  if (event.kind === "joined") return `${text}\n${link}`;
+  return text + (canReleaseOnHonour(row.story) ? " Done the job? Reply HONOUR." : "");
 }
 
 // Fetch only the file ID for the upload. A slow upload cannot authorize a send.
@@ -63,12 +75,33 @@ export const dispatch = internalMutation({
   args: { eventId, attachmentId: v.optional(v.string()) },
   handler: async (ctx, args): Promise<void> => {
     const current = await eligible(ctx, args.eventId, Date.now());
-    if (!current) return;
-    const { row, event, spaceId } = current;
+    if (!current) {
+      const stale = await ctx.db.get(args.eventId);
+      if (stale?.delivery) await ctx.db.patch(stale._id, { delivery: undefined });
+      return;
+    }
+    const { row, event, chat } = current;
+    const spaceId = chat.telegramId;
+    if (row.demo) {
+      // Scheduler calls and sends without a turn can race. Check both earlier
+      // events and the preceding handoff before giving Photon the next one.
+      const earlier = await ctx.db.query("events").withIndex("by_case", q => q.eq("caseId", row._id)
+        .gt("sequence", chat.lastSequence ?? 0).lt("sequence", event.sequence))
+        .filter(q => q.neq(q.field("delivery"), undefined)).first();
+      const previous = chat.lastSend && (await photon.listOutbox(ctx, { spaceId, limit: 20 }))
+        .find(m => m.idempotencyKey === chat.lastSend);
+      if (earlier || (previous && (previous.status === "pending" || previous.status === "sending"))) {
+        const delivery = await ctx.scheduler.runAfter(500, internal.telegramDelivery.dispatch, args);
+        await ctx.db.patch(event._id, { delivery });
+        return;
+      }
+    }
     const text = caption(row, event);
+    const picture = withPicture(event.kind) ? chat.demoPicture ?? args.attachmentId : undefined;
     await ctx.db.patch(event._id, { delivery: undefined });
-    await photon.sendMessage(ctx, { spaceId, content: args.attachmentId
-      ? pictureContent(args.attachmentId, text) : { type: "text", format: "plain", text } });
+    const queued = await photon.sendMessage(ctx, { spaceId, content: picture
+      ? pictureContent(picture, text) : { type: "text", format: "plain", text } });
+    if (row.demo) await ctx.db.patch(chat._id, { lastSequence: event.sequence, lastSend: queued.idempotencyKey });
   },
 });
 

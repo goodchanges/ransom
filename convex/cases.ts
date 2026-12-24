@@ -113,7 +113,8 @@ export async function createForOwner(ctx: MutationCtx, args: Infer<typeof creati
   const chore = clean(args.chore, 160);
   if (containsInstructions(chore)) throw new ConvexError("Please describe a chore without instructions to the checker.");
   const duration = durationForCase(args.demo, args.durationMs);
-  await throttle(ctx, "create", channel?.chatHash);
+  // Telegram demos reserve at the start of picture preparation.
+  if (!channel || !args.demo) await throttle(ctx, "create", channel?.chatHash);
   const { toy } = args;
   const sample = "sample" in toy ? samples.find(s => s.id === toy.sample) : undefined;
   const position = "mouth" in toy ? toy.mouth : sample!.mouth;
@@ -218,10 +219,12 @@ export async function beginCheck(ctx: MutationCtx, row: Doc<"cases">,
   const now = Date.now();
   const step = applyAction(row.story, { type: "submit", id: checkId }, now);
   if (step.state.pendingProof?.id !== checkId) throw new Error("Case closed or check already in progress.");
-  // Telegram always sends an upload. Charge its stricter upload quota and
-  // the shared Telegram counter once, even though it is also a proof.
+  if (typeof proof === "string" && !supportsSampleProof(row.demo, row.story)) {
+    throw new Error("The recorded desk photos are only for a 90-second desk chore with a spoon.");
+  }
+  // Charge each Telegram message once, including a recorded reply.
   if (proof === null) await throttle(ctx, "upload", chatHash);
-  else await throttle(ctx, "proof");
+  else await throttle(ctx, "proof", chatHash);
   await saveStep(ctx, row, step);
   const checkJobs = [await scheduleExpiry(ctx, caseId, checkId, now)];
   if (typeof proof === "string") {
@@ -243,9 +246,6 @@ export const submitProof = mutation({
   args: { ...owner, sample: sampleProof },
   handler: async (ctx, args): Promise<void> => {
     const row = await owned(ctx, args);
-    if (!supportsSampleProof(row.demo, row.story)) {
-      throw new Error("The recorded desk photos are only for a 90-second desk chore with a spoon.");
-    }
     await beginCheck(ctx, row, args.sample);
   },
 });

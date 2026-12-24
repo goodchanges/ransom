@@ -155,3 +155,25 @@ reported sentence, mixed case, punctuation, newlines, Yesenia and Okapi.
 Kevin and tape 2. No fresh camera photo or photo-based release was tested
 live on Telegram. The successful release was via HONOUR. Automated tests
 cover acceptance, tape 3, late win-back and the revised name prompt.
+
+## Step 7 review follow-up
+
+The [three-minute phone test](telegram-test.md) uses the site's bundled
+Mr. Buttons and recorded desk choices. Telegram uploads the fixed teddy
+JPEG to Photon once per demo before the story clock starts. The same
+attachment ID is used for the opening, tapes, membership and release.
+No sample reply downloads a proof or reserves a Groq check. Sending an
+actual photo still uses Groq.
+
+Scheduled messages have no turn ID. The bot checks earlier event sequences
+and the previous Photon outbox status before enqueueing the next demo
+message. It rechecks the current chat, case and ending on every retry.
+These guards control handoff to Photon. Network and device lag can still
+affect when someone sees a message.
+
+With simulated time, a nine-second upload left all 90 seconds available.
+An out-of-order tape job waited for Kevin’s earlier event and a delayed
+outbox entry. A missing upload fell back to text, and a late upload after
+STOP could not start a game. Tests also covered a joined toy won back by
+reply 3, punctuated commands, daily check exhaustion and automatic
+24-hour deletion. These are automated checks. The demo phone test is pending.

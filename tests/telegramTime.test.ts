@@ -57,3 +57,23 @@ it("uses target-date offsets and declines skipped or repeated wall times", () =>
   expect(parseDeadline("3:30 am", spring, zone)).toEqual(after(150));
   expect(parseDeadline("in 2 hours", autumn, zone)).toEqual(after(120));
 });
+
+it.each([
+  ["1 hour.", 60], ["an hour", 60], ["half an hour", 30], ["2 days", 2880],
+] as const)("parses the relative deadline '%s' without a zone", (input, minutes) => {
+  expect(parseDeadline(input, noon)).toEqual(after(minutes));
+});
+
+it.each([
+  ["8 pm.", 150], ["by 6pm", 30],
+] as const)("asks for a zone and resolves '%s' in the player's local time", (input, minutes) => {
+  expect(parseDeadline(input, noon)).toEqual({ kind: "zone" });
+  expect(parseDeadline(input, noon, "+05:30")).toEqual(after(minutes));
+});
+
+it("keeps duration bounds and rejects stray text in conversational deadlines", () => {
+  expect(parseDeadline("in 7 days.", noon)).toEqual(after(7 * 1440));
+  for (const input of ["8 days", "0 days", "by 5:31pm", "1.5 days", "by 6pm please", "half an hour later"]) {
+    expect(parseDeadline(input, noon, "IST").kind).toBe("error");
+  }
+});

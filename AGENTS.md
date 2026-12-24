@@ -116,6 +116,7 @@ The site and Telegram share one engine. Never copy case rules into a UI or chann
 - The handler receives `spaceId`, `turnId`, `messages`, `carried`, and must call `photon.completeTurn(ctx, args)`.
 - Send with `photon.sendMessage(ctx, { spaceId, turnId?, content: { type: "text", format: "plain", text } })`. Leave out `turnId` for scheduled messages.
 - The person must message the bot first. Only play in private chats. Count Telegram limits per hashed chat as well as globally. Store conversation changes atomically. Website start codes expire after 10 minutes and work once. Never put a case credential in one.
+- Telegram commands ignore case, spaces and trailing punctuation. STOP works at every step. DEMO starts a 90-second Mr. Buttons spoon case before a case or after release. Only demo replies 1, 2 and 3 use the site's recorded desk proofs. Prefix them with “Recorded verdict”. Prepare the teddy before starting the clock. Prefix Kevin's lines with “Kevin: ”.
 - Telegram through Photon has no reactions and no read receipts. Typing lasts about 5 seconds.
 - Download a photo: `GET https://api.photon.codes/v1/projects/{projectId}/attachments/{attachmentId}/content` with `Authorization: Bearer <key>`. It may answer `ATTACHMENT_NOT_READY` with `Retry-After`.
 - A Telegram photo has `content.attachmentId`. If captioned, read `content.metadata.caption.text`.

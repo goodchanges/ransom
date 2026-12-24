@@ -23,6 +23,12 @@ export function sampleScene(sample: typeof samples[number], tape: 1 | 2 | 3) {
   return tapeScene(sample.seed, tape);
 }
 
+export const deskChoices = [
+  ["proof-messy", "desk.jpg", "Messy desk with a spoon"],
+  ["proof-no-spoon", "desk final.jpg", "Clean desk without a spoon"],
+  ["proof-clean", "desk final FINAL.jpg", "Clean desk with a spoon"],
+] as const;
+
 // These three photos can demonstrate one task. They cannot verify other chores.
 export function supportsSampleProof(demo: boolean, { chore, proofObject }: { chore: string; proofObject: string }) {
   if (!demo || proofObject !== "spoon") return false;

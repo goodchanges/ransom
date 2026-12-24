@@ -4,7 +4,7 @@ import { api } from "../convex/_generated/api";
 import { encodePhoto, proofPrivacy } from "./upload";
 import { lostGlasses } from "../convex/lib/lines";
 import { loyaltyAt } from "../convex/lib/story";
-import { sampleProofs, supportsSampleProof } from "./samples";
+import { deskChoices as proofs, sampleProofs, supportsSampleProof } from "./samples";
 import { Icon, Logo, TapeLabel } from "./Art";
 import { TapePlayer } from "./components/TapePlayer";
 import { Freed, Membership } from "./Endings";
@@ -62,11 +62,6 @@ function showChat() {
   chat.scrollIntoView({ block: "center" });
 }
 
-const proofs = [
-  ["proof-messy", "desk.jpg", "Messy desk with a spoon"],
-  ["proof-no-spoon", "desk final.jpg", "Clean desk without a spoon"],
-  ["proof-clean", "desk final FINAL.jpg", "Clean desk with a spoon"],
-] as const;
 type Sample = typeof proofs[number][0];
 
 function Proof({ data, disabled, send, skip }: {

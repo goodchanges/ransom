@@ -140,9 +140,25 @@ Use the [phone test](../docs/telegram-test.md) on development. The site
 creates a random invitation on demand. Only its hash is stored. It opens
 a new conversation once within ten minutes and grants no case access.
 A private /start also works. HELP and STATUS return the current step.
-YES accepts the suggested name. NEW replaces a finished case. STOP ends
-the game and deletes the case and photos, including unfinished toy setup.
-Photon retains separate message records. This app cannot delete them.
+Commands ignore case, spaces and trailing punctuation. STOP works even
+while the bot is preparing a picture or checking proof. YES, OK, yeah,
+yep, okay and sure accept a name. No asks for a new name. NEW replaces
+a finished case. STOP ends the game and deletes the case and photos,
+including unfinished toy setup. Photon retains separate message records.
+
+DEMO starts a 90-second game with Mr. Buttons, a desk and a spoon. It
+replaces unfinished setup or a freed case. A held or joined toy stays
+in its current case. Demos expire after 24 hours. Reply 1, 2 or 3 for
+the same recorded desk proof choices as the site. The response starts
+with “Recorded verdict”. Neither DEMO nor these replies spends a Groq
+slot. Real photos still take the normal check path.
+
+The bot prepares a single bundled teddy attachment before starting the
+clock. A 15-second fallback starts a playable text game if preparation
+stalls. STOP invalidates unfinished preparation. Demo reminders reuse the
+attachment. Before sending, the bot checks for earlier story events and
+waits while the previous Photon outbox entry is pending or sending.
+Kevin’s lines carry his name. The Boss writes without a label.
 
 Each incoming message claims a receipt and changes the chat in a single
 mutation. Photon also deduplicates webhook deliveries. The bot treats a
@@ -160,7 +176,9 @@ size checks, resized to 1,280 pixels for toys or 768 for proofs, then
 re-encoded as metadata-free JPEG up to 1 MiB. The server derives the
 smaller toy check image from that same JPEG. PNG decoding uses pngjs.
 
-A duration like 15 minutes or 1 hour needs no time zone. Tonight ends
+Relative durations like “half an hour”, “an hour” and “2 days” need no
+time zone. Days here are 24-hour periods. “By 6pm” uses local time.
+Tonight ends
 at the next local midnight and tomorrow at the following one. A bare
 clock time means its next occurrence. A time that falls in a daylight
 saving gap or overlap prompts for a different time. Named zones such
