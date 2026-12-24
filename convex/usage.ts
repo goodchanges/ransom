@@ -37,11 +37,16 @@ export const clearMinute = internalMutation({
   },
 });
 
-export async function throttle(ctx: MutationCtx, operation: "create" | "upload" | "proof") {
-  const { ip } = await ctx.meta.getRequestMetadata();
-  const key = `minute:${operation}:${await digest(ip ?? "unknown")}`;
+// Only internal Telegram workers supply a hash. A shared webhook IP must
+// never stand in for the individual people using the bot.
+export async function throttle(ctx: MutationCtx, operation: "create" | "upload" | "proof", chatHash?: string) {
+  const visitor = chatHash === undefined
+    ? await digest((await ctx.meta.getRequestMetadata()).ip ?? "unknown")
+    : "telegram:" + chatHash;
+  const key = `minute:${operation}:${visitor}`;
   const limits = { create: 10, upload: 4, proof: 12 };
-  if (!await reserve(ctx, key, limits[operation], minute)) {
+  if (!await reserve(ctx, key, limits[operation], minute)
+      || (chatHash !== undefined && !await reserve(ctx, "minute:telegram:all", 60, minute))) {
     throw new ConvexError("Too many requests. Try again next minute.");
   }
 }
@@ -83,10 +88,16 @@ export const reserveVision = internalMutation({
   args: {
     proof: v.optional(v.object({ caseId: v.id("cases"), checkId: v.string() })),
     reserveBy: v.optional(v.number()),
+    chatHash: v.optional(v.string()),
+    toy: v.optional(v.object({ channelId: v.id("channels"), requestId: v.string() })),
   },
-  handler: async (ctx, { proof, reserveBy }): Promise<Reservation> => {
+  handler: async (ctx, { proof, reserveBy, chatHash, toy }): Promise<Reservation> => {
     const now = Date.now();
     if (reserveBy !== undefined && now > reserveBy) return "busy";
+    if (toy) {
+      const channel = await ctx.db.get(toy.channelId);
+      if (channel?.pendingId !== toy.requestId || (channel.pendingUntil ?? 0) <= now) return "busy";
+    }
     if (proof) {
       const row = await ctx.db.get(proof.caseId);
       const pending = row?.story.pendingProof;
@@ -99,8 +110,10 @@ export const reserveVision = internalMutation({
     if (!daily || !perVisitor) return "asleep";
 
     const window = Math.floor(now / day);
-    const { ip } = await ctx.meta.getRequestMetadata();
-    const key = "visitor:groq:" + await digest(window + ":" + (ip ?? "unknown"));
+    const source = chatHash === undefined
+      ? (await ctx.meta.getRequestMetadata()).ip ?? "unknown"
+      : "telegram:" + chatHash;
+    const key = "visitor:groq:" + await digest(window + ":" + source);
     const visitor = await ctx.db.query("usage").withIndex("by_key", q => q.eq("key", key)).unique();
     if (visitor && visitor.count >= perVisitor) return "asleep";
     const total = await ctx.db.query("usage").withIndex("by_key", q => q.eq("key", "daily:groq")).unique();

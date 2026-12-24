@@ -16,9 +16,15 @@ import type * as lib_checkImage from "../lib/checkImage.js";
 import type * as lib_lines from "../lib/lines.js";
 import type * as lib_observations from "../lib/observations.js";
 import type * as lib_photo from "../lib/photo.js";
+import type * as lib_photonUpload from "../lib/photonUpload.js";
 import type * as lib_story from "../lib/story.js";
+import type * as lib_telegramTime from "../lib/telegramTime.js";
 import type * as photon from "../photon.js";
 import type * as schedule from "../schedule.js";
+import type * as telegramDelivery from "../telegramDelivery.js";
+import type * as telegramPhoto from "../telegramPhoto.js";
+import type * as telegramWork from "../telegramWork.js";
+import type * as telegramWorker from "../telegramWorker.js";
 import type * as usage from "../usage.js";
 import type * as vision from "../vision.js";
 
@@ -37,9 +43,15 @@ declare const fullApi: ApiFromModules<{
   "lib/lines": typeof lib_lines;
   "lib/observations": typeof lib_observations;
   "lib/photo": typeof lib_photo;
+  "lib/photonUpload": typeof lib_photonUpload;
   "lib/story": typeof lib_story;
+  "lib/telegramTime": typeof lib_telegramTime;
   photon: typeof photon;
   schedule: typeof schedule;
+  telegramDelivery: typeof telegramDelivery;
+  telegramPhoto: typeof telegramPhoto;
+  telegramWork: typeof telegramWork;
+  telegramWorker: typeof telegramWorker;
   usage: typeof usage;
   vision: typeof vision;
 }>;
@@ -72,4 +84,5 @@ export declare const internal: FilterApi<
 
 export declare const components: {
   photon: import("@photon-ai/convex/_generated/component.js").ComponentApi<"photon">;
+  staticHosting: import("@convex-dev/static-hosting/_generated/component.js").ComponentApi<"staticHosting">;
 };

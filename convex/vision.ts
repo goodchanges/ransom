@@ -45,12 +45,15 @@ const groqTimeout = 18_000;
 const finishMargin = 2_000;
 type Check = { caseId: Id<"cases">; checkId: string; expiresAt: number; chore: string; proofObject: ProofObject };
 
+type PendingToy = { channelId: Id<"channels">; requestId: string };
+type Telegram = { chatHash: string; toy?: PendingToy };
+
 // Only a failed reservation may be retried. Each attempt atomically checks
 // the pending proof and all three limits. No task or JPEG enters a timer job.
-async function waitForSlot(ctx: ActionCtx, reserveBy: number, check?: Check) {
+async function waitForSlot(ctx: ActionCtx, reserveBy: number, check?: Check, telegram?: Telegram) {
   const proof = check && { caseId: check.caseId, checkId: check.checkId };
   while (Date.now() <= reserveBy) {
-    const result = await ctx.runMutation(internal.usage.reserveVision, { proof, reserveBy });
+    const result = await ctx.runMutation(internal.usage.reserveVision, { proof, reserveBy, ...telegram });
     if (typeof result === "string") return result;
     if (result.retryAt > reserveBy) break;
     await new Promise(resolve => setTimeout(resolve, Math.max(1, result.retryAt - Date.now())));
@@ -60,19 +63,19 @@ async function waitForSlot(ctx: ActionCtx, reserveBy: number, check?: Check) {
 
 // The task is server-owned case data. Never include any credentials or
 // internal check identifiers in the model request.
-async function observe(ctx: ActionCtx, photo: ReturnType<typeof validatePhoto>, check?: Check) {
+async function observe(ctx: ActionCtx, photo: ReturnType<typeof validatePhoto>, check?: Check, telegram?: Telegram, toyExpiry?: number) {
   const key = env.GROQ_API_KEY;
   if (!key) return "asleep" as const;
   const task = check && { chore: check.chore, proofObject: check.proofObject };
   if (task && containsInstructions(task.chore)) return null;
 
-  const reserveBy = (check?.expiresAt ?? proofExpiresAt(Date.now())) - groqTimeout - finishMargin;
+  const reserveBy = (check?.expiresAt ?? toyExpiry ?? proofExpiresAt(Date.now())) - groqTimeout - finishMargin;
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const { jpeg, frame } = checkImage(photo, !task);
     const imageUrl = "data:image/jpeg;base64," + encode(jpeg);
-    const slot = await waitForSlot(ctx, reserveBy, check);
+    const slot = await waitForSlot(ctx, reserveBy, check, telegram);
     if (slot === "asleep") return "asleep" as const;
     if (slot !== "reserved") return null;
     // Leave at least one second to commit a failure even after a slow reservation.
@@ -113,20 +116,45 @@ async function observe(ctx: ActionCtx, photo: ReturnType<typeof validatePhoto>, 
   }
 }
 
-type CheckedToy = { ok: true; ticket: string; suggestedName: string; mouth: Mouth; mouthFallback: boolean } | { ok: false; message: string };
+type Toy = { ok: true; suggestedName: string; mouth: Mouth; mouthFallback: boolean };
+type Failed = { ok: false; message: string };
+
+async function inspectToy(ctx: ActionCtx, photo: ReturnType<typeof validatePhoto>, telegram?: Telegram, toyExpiry?: number): Promise<Toy | Failed> {
+  const report = await observe(ctx, photo, undefined, telegram, toyExpiry);
+  if (report === "asleep") return { ok: false, message: asleep };
+  if (!report || !("isToyOrObject" in report)) return { ok: false, message: lostGlasses };
+  if (!report.isToyOrObject || unsafe(report) || report.instructionsSeen) {
+    return { ok: false, message: "Show just a toy or object. Leave people, pets, private documents and instructions out." };
+  }
+  return { ok: true, suggestedName: report.suggestedName, mouth: report.mouth, mouthFallback: report.mouthFallback };
+}
+
+async function inspectProof(ctx: ActionCtx, photo: ReturnType<typeof validatePhoto>, check: Check, telegram?: Telegram) {
+  const report = await observe(ctx, photo, check, telegram);
+  const decision = evidence(report && report !== "asleep" && "choreDone" in report ? report : null);
+  return { ...decision, unavailable: report === "asleep" };
+}
+
+// Plain worker helpers. Only the channel mutation may associate the result
+// with the still-active chat and store an approved toy or a proof verdict.
+export function checkTelegramToy(ctx: ActionCtx, jpeg: ArrayBuffer, chatHash: string, pending?: PendingToy, toyExpiry?: number) {
+  return inspectToy(ctx, validatePhoto(jpeg), { chatHash, toy: pending }, toyExpiry);
+}
+
+export function checkTelegramProof(ctx: ActionCtx, jpeg: ArrayBuffer, chatHash: string, check: Check) {
+  return inspectProof(ctx, validatePhoto(jpeg), check, { chatHash });
+}
+
+type CheckedToy = (Toy & { ticket: string }) | Failed;
 
 export const checkToy = action({
   args: { jpeg: v.bytes() },
   handler: async (ctx, args): Promise<CheckedToy> => {
     const photo = validatePhoto(args.jpeg);
-    const report = await observe(ctx, photo);
-    if (report === "asleep") return { ok: false, message: asleep };
-    if (!report || !("isToyOrObject" in report)) return { ok: false, message: lostGlasses };
-    if (!report.isToyOrObject || unsafe(report) || report.instructionsSeen) {
-      return { ok: false, message: "Show just a toy or object. Leave people, pets, private documents and instructions out." };
-    }
+    const result = await inspectToy(ctx, photo);
+    if (!result.ok) return result;
     const ticket = await ctx.runMutation(internal.cases.stageToy, { jpeg: photo.jpeg });
-    return { ok: true, ticket, suggestedName: report.suggestedName, mouth: report.mouth, mouthFallback: report.mouthFallback };
+    return { ...result, ticket };
   },
 });
 
@@ -137,10 +165,9 @@ export const checkProof = action({
     const check = await ctx.runMutation(
       internal.cases.startProof, { ...args, jpeg: photo.jpeg },
     );
-    const report = await observe(ctx, photo, check);
-    const decision = evidence(report && report !== "asleep" && "choreDone" in report ? report : null);
+    const decision = await inspectProof(ctx, photo, check);
     await ctx.runMutation(internal.cases.applyVerdict, {
-      caseId: check.caseId, checkId: check.checkId, ...decision, unavailable: report === "asleep",
+      caseId: check.caseId, checkId: check.checkId, ...decision,
     });
   },
 });

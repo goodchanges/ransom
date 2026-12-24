@@ -3,6 +3,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { convexTest } from "convex-test";
 import { api, internal } from "../convex/_generated/api";
 import { stageToy, startProof, applyVerdict } from "../convex/cases";
+import { checkTelegramToy, checkTelegramProof } from "../convex/vision";
+import { digest } from "../convex/usage";
 import schema from "../convex/schema";
 import { validatePhoto } from "../convex/lib/photo";
 import { checkImage } from "../convex/lib/checkImage";
@@ -458,5 +460,40 @@ it("a late wake cannot spend a slot or judge a replacement check", async () => {
   await pending;
   expect(await read()).toMatchObject({ tries: 0, proofExpiresAt: next.expiresAt });
   expect(await dayCount()).toBe(0);
+  expect(request).not.toHaveBeenCalled();
+});
+
+it("shares Groq checks across the two Telegram paths without exposing chat data or issuing tickets", async () => {
+  const { t, owner, read } = await uploaded();
+  const chatHash = await digest("telegram-example");
+  vi.stubEnv("GROQ_VISITOR_DAILY_LIMIT", "1");
+  reply(toy);
+  const result = await t.action(ctx => checkTelegramToy(ctx, jpeg, chatHash));
+  expect(result).toMatchObject({ ok: true, suggestedName: "Buttons" });
+  expect(result).not.toHaveProperty("ticket");
+  expect(await t.run(ctx => ctx.db.query("checkedToys").collect())).toEqual([]);
+  const pending = await t.mutation(internal.cases.startProof, { ...owner, jpeg });
+  expect(await t.action(ctx => checkTelegramProof(ctx, jpeg, chatHash, pending))).toMatchObject({
+    result: { kind: "failed" }, unavailable: true,
+  });
+  const other = await digest("telegram-different");
+  reply({ ...observation, hasPet: true });
+  expect(await t.action(ctx => checkTelegramProof(ctx, jpeg, other, pending))).toMatchObject({
+    result: { kind: "refused" },
+  });
+  expect(await read()).toMatchObject({ status: "held", tries: 0, proofExpiresAt: pending.expiresAt });
+  expect(request).toHaveBeenCalledTimes(2);
+  for (const [, args] of request.mock.calls) {
+    for (const secret of [chatHash, other, pending.checkId, pending.caseId]) {
+      expect(String(args?.body)).not.toContain(secret);
+    }
+  }
+});
+
+it("prevents website callers from supplying a Telegram hash or overriding the chat quota", async () => {
+  const { t, owner } = await uploaded();
+  const fields = { jpeg, chatHash: await digest("test-chat") };
+  await expect(t.action(api.vision.checkToy, fields)).rejects.toThrow();
+  await expect(t.action(api.vision.checkProof, { ...owner, ...fields })).rejects.toThrow();
   expect(request).not.toHaveBeenCalled();
 });

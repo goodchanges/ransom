@@ -1,6 +1,7 @@
 import { convexTest } from "convex-test";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { internal } from "../convex/_generated/api";
+import { digest, throttle } from "../convex/usage";
 import schema from "../convex/schema";
 
 const modules = import.meta.glob("../convex/**/*.ts");
@@ -136,4 +137,56 @@ it("prioritizes an exhausted day over a minute wait", async () => {
   const { reserve } = setup();
   expect(await reserve()).toBe("reserved");
   expect(await reserve("192.0.2.2")).toBe("asleep");
+});
+
+it("isolates Telegram chat quotas despite a shared webhook address and keeps the site's global Groq cap", async () => {
+  vi.stubEnv("GROQ_VISITOR_DAILY_LIMIT", "1");
+  vi.stubEnv("GROQ_DAILY_LIMIT", "3");
+  const { t, usage, reserve } = setup();
+  const shared = t.withRequestMetadata({ ip: "192.0.2.1" });
+  const first = await digest("first-space");
+  const second = await digest("second-space");
+  const check = (chatHash: string) => shared.mutation(internal.usage.reserveVision, { chatHash });
+  expect(await check(first)).toBe("reserved");
+  expect(await check(first)).toBe("asleep");
+  expect(await check(second)).toBe("reserved");
+  expect(await reserve()).toEqual({ retryAt: midnight + 20_000 });
+  vi.setSystemTime(midnight + 20_000);
+  expect(await reserve()).toBe("reserved");
+  expect(await check(await digest("third-space"))).toBe("asleep");
+  const rows = JSON.stringify(await usage());
+  for (const id of ["first-space", "second-space", first, second]) expect(rows).not.toContain(id);
+});
+
+it("limits Telegram uploads per chat and overall, independently of the web upload limit", async () => {
+  const { t, usage } = setup();
+  const upload = (hash?: string) => t.mutation(ctx => throttle(ctx, "upload", hash));
+  for (let chat = 0; chat < 15; chat++) {
+    const hash = await digest("chat-" + chat);
+    for (let i = 0; i < 4; i++) await upload(hash);
+    await expect(upload(hash)).rejects.toThrow(/Too many requests/);
+  }
+  const newChat = await digest("chat-16");
+  await expect(upload(newChat)).rejects.toThrow(/Too many requests/);
+  await expect(t.mutation(ctx => throttle(ctx, "proof", newChat))).rejects.toThrow(/Too many requests/);
+  await expect(t.mutation(ctx => throttle(ctx, "create", newChat))).rejects.toThrow(/Too many requests/);
+  await upload();
+  expect(JSON.stringify(await usage())).not.toContain("chat-");
+  vi.setSystemTime(midnight + 60_000);
+  await upload(newChat);
+});
+
+it("does not spend a Groq slot on a cancelled, expired or replaced Telegram toy request", async () => {
+  const { t, usage } = setup();
+  const channelId = await t.run(ctx => ctx.db.insert("channels", {
+    telegramId: "test-chat", step: "toy", pendingId: "one", pendingUntil: midnight + 10_000,
+  }));
+  const chatHash = await digest("test-chat");
+  const check = (requestId: string) => t.mutation(internal.usage.reserveVision, { chatHash, toy: { channelId, requestId } });
+  expect(await check("old")).toBe("busy");
+  vi.setSystemTime(midnight + 10_000);
+  expect(await check("one")).toBe("busy");
+  await t.run(ctx => ctx.db.delete(channelId));
+  expect(await check("one")).toBe("busy");
+  expect(await usage()).toEqual([]);
 });

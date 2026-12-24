@@ -7,6 +7,10 @@ export type Line = { speaker: "Boss" | "Kevin" | "Toy"; text: string };
 export type Scene = readonly Line[];
 export type LineEvent = Exclude<StoryEvent, `tape${number}`>;
 
+export const photoProblems = {
+  download: "The photo didn't arrive. Please send it again.",
+  format: "Send a JPEG or PNG photo up to 8 MiB. Toys and objects only.",
+} as const;
 export const asleep = "The gang is asleep. Try a sample toy.";
 export const lostGlasses = "The Boss lost his glasses. Send it again in a minute.";
 export const SAMPLE_TAPE_SEED = 0;
@@ -255,7 +259,7 @@ function bossTask(chore: string): string {
   return task.charAt(0).toUpperCase() + task.slice(1);
 }
 
-export type EvidenceLine = { recorded?: boolean; note?: string; unavailable?: boolean };
+export type EvidenceLine = { recorded?: boolean; note?: string; unavailable?: boolean; photoIssue?: keyof typeof photoProblems };
 
 // Pass a zero-based occurrence for repeat events that don't increment tries.
 export function lineFor(event: LineEvent, details: Details, seed: number, occurrence = details.tries ?? 0, proof?: EvidenceLine): Line {
@@ -268,7 +272,9 @@ export function lineFor(event: LineEvent, details: Details, seed: number, occurr
   });
   const offset = occurrence % choices.length;
   let text = choices[(seedIndex(seed, choices.length) + offset) % choices.length]!;
-  if (proof && event === "failed") text = proof.unavailable ? asleep : lostGlasses;
+  if (proof && event === "failed") {
+    text = proof.photoIssue ? photoProblems[proof.photoIssue] : proof.unavailable ? asleep : lostGlasses;
+  }
   if (proof?.note && event !== "failed" && event !== "refused") {
     text = `${proof.note.replace(/[.!?]+$/u, "")}. ${text}`;
   }

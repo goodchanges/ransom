@@ -96,3 +96,62 @@ message is covered separately by a synthetic test.
   updated. The [Photon component](https://photon.codes/docs/beta/integrations/convex)
   retains message records separately and stores send credentials in its
   configuration table. Restrict access to deployment data.
+
+## Step 7 development checks on 24 December 2026
+
+The game replaces the echo handler. The component can queue an attachment
+but has no file upload method. The [Photon upload endpoint](https://photon.codes/docs/beta/api-reference/attachments/upload-attachment)
+accepts a multipart/related request with JSON metadata followed by JPEG
+bytes. The caption goes in the attachment's metadata. The component
+does not need a turn ID for these scheduled sends.
+
+Convex development uploaded the bundled teddy and queued one captioned
+picture to the original private test chat. The Photon outbox marked it
+sent on the first attempt, 731 ms after enqueue. That interval excludes
+upload time. The outbox cannot confirm what was visible on the phone.
+
+[Photon's Telegram guide](https://photon.codes/docs/beta/messaging/telegram)
+limits outgoing messages to existing private chats outside topics.
+The bot records a group refusal once and attempts one polite reply.
+Group delivery is unsupported. No group can create a case or submit a photo.
+
+A development query before rollout found no existing real cases to backfill.
+Real cases now schedule removal 30 days after the deadline. The development
+site served both the home page and a deep case route at 360×740 and
+1366×768 in Chrome. The browser test intercepted the Telegram navigation
+after checking its destination and single-use code format.
+
+### Private phone game
+
+The tester confirmed the bundled Mr. Buttons picture and caption, then
+received one opening picture with a caption and link for their toy. The
+case asked for a banana. The tester sent the bundled sample files as
+Telegram photos, so these were fresh checks of sample images. The bot
+rejected `proof-clean.jpg` for the missing banana. It rejected
+`proof-messy.jpg` for both the unfinished chore and the missing banana.
+HONOUR freed the toy. STOP was acknowledged and the old link showed an
+expired case. The tester saw no duplicate messages.
+
+The development outbox marked all 15 game messages sent. These elapsed
+times use the opening send as zero and measure server sends only.
+
+| Event | Seconds after opening |
+|---|---:|
+| Kevin's aside | 224.764 |
+| Tape 2 attachment | 450.495 |
+| HONOUR release attachment | 538.926 |
+| STOP acknowledgement | 557.605 |
+
+After STOP, development had no linked Telegram cases, channel rows,
+staged toys or proof photo rows. The shared Groq counter showed three
+reservations for the day. The temporary picture sender was removed.
+
+A combined confirmation, chore and time became the toy name in this run.
+The bot now quotes the proposed name and asks again when a reply starts
+with a standalone YES or OK followed by more text. Tests cover the
+reported sentence, mixed case, punctuation, newlines, Yesenia and Okapi.
+
+**Still unverified on a phone** are tape 1 playback and receipt times for
+Kevin and tape 2. No fresh camera photo or photo-based release was tested
+live on Telegram. The successful release was via HONOUR. Automated tests
+cover acceptance, tape 3, late win-back and the revised name prompt.

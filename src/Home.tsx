@@ -12,6 +12,21 @@ const toys = [teddy, robot, soldier] as const;
 
 export function Home({ connected }: { connected: boolean }) {
   const create = useMutation(api.cases.create);
+  const startTelegram = useMutation(api.agent.startLink);
+
+  async function telegram() {
+    if (pending || !connected) return;
+    setPending("telegram");
+    setError("");
+    try {
+      const link = await startTelegram({});
+      window.location.assign(link);
+    } catch (cause) {
+      setError(messageFor(cause));
+    } finally {
+      setPending("");
+    }
+  }
   const [own, setOwn] = useState(false);
   const [pending, setPending] = useState("");
   const [error, setError] = useState("");
@@ -78,6 +93,8 @@ export function Home({ connected }: { connected: boolean }) {
         <button className="other-choice text-action" disabled={!connected || !!pending} onClick={() => setOwn(true)}>
           <Icon name="upload" />Use my own toy
         </button>
+        <button type="button" className="text-action telegram-link" disabled={!connected || !!pending}
+          onClick={() => void telegram()}>Play for real on Telegram <Icon name="arrow" /></button>
         {resume && <a className="text-action resume" href={casePath(resume)}>Return to my case <Icon name="arrow" /></a>}
       </section>
     </main>
@@ -91,6 +108,7 @@ export function Home({ connected }: { connected: boolean }) {
           <li>Watch the tapes. Send proof of your chore with the requested object in the photo. The sample photos use recorded checks.</li>
           <li>Get your toy back before time runs out. Too late? You can still win a new gang member back.</li>
         </ol>
+        <p>Real cases and photos are deleted 30 days after the deadline or when you end the case. Telegram players can send STOP. Photon keeps message records.</p>
         <button className="action">Pick a toy <Icon name="arrow" /></button>
       </form>
     </dialog>

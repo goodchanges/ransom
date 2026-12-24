@@ -1,3 +1,4 @@
+import staticHosting from "@convex-dev/static-hosting/convex.config";
 import photon from "@photon-ai/convex/convex.config";
 import { defineApp } from "convex/server";
 import { v } from "convex/values";
@@ -14,4 +15,5 @@ const app = defineApp({
   },
 });
 app.use(photon);
+app.use(staticHosting);
 export default app;

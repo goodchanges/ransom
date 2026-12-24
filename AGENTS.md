@@ -72,7 +72,7 @@ Status is `held`, `freed` or `joined`.
 ## Privacy and safety
 
 - Before either picker opens, say that photos go to Groq for checks, only toys and objects are allowed, and when this app deletes the photo.
-- Unused approved toy uploads expire after 15 minutes. Delete a demo and its toy 24 hours after creation. Other toy photos stay until End case. Only the internal check can approve a file. Creation takes its single-use ticket or a bundled toy ID.
+- Unused approved toy uploads expire after 15 minutes. Delete a demo and its toy 24 hours after creation. Delete real cases and their toy photos on End case or STOP, or 30 days after the deadline. Only the internal check can approve a file. Creation takes its single-use ticket or a bundled toy ID.
 - Toys and objects only. Refuse photos showing people, pets, or readable private documents, and delete them immediately.
 - The first message says this is a game.
 - A case has two secrets: `viewToken` (in the case link, read-only) and `ownerToken` (returned once at creation, needed for every change). A query must never return `ownerToken`.
@@ -115,7 +115,7 @@ The site and Telegram share one engine. Never copy case rules into a UI or chann
 - Dashboard webhook: URL `https://<deployment>.convex.site/photon/webhook`, API version `2026-07-01`, event `message.received`.
 - The handler receives `spaceId`, `turnId`, `messages`, `carried`, and must call `photon.completeTurn(ctx, args)`.
 - Send with `photon.sendMessage(ctx, { spaceId, turnId?, content: { type: "text", format: "plain", text } })`. Leave out `turnId` for scheduled messages.
-- The person must message the bot first.
+- The person must message the bot first. Only play in private chats. Count Telegram limits per hashed chat as well as globally. Store conversation changes atomically. Website start codes expire after 10 minutes and work once. Never put a case credential in one.
 - Telegram through Photon has no reactions and no read receipts. Typing lasts about 5 seconds.
 - Download a photo: `GET https://api.photon.codes/v1/projects/{projectId}/attachments/{attachmentId}/content` with `Authorization: Bearer <key>`. It may answer `ATTACHMENT_NOT_READY` with `Retry-After`.
 - A Telegram photo has `content.attachmentId`. If captioned, read `content.metadata.caption.text`.

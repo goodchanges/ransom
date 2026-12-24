@@ -109,8 +109,8 @@ The action calls Groq at most once. A failed reservation costs no try.
 Before opening a picker the site discloses the Groq transfer and deletion
 schedule. The app deletes failed or refused photos immediately, abandoned
 approvals after 15 minutes, proofs within 24 hours, and demos after 24 hours.
-Other toy photos remain until the case is ended. Ending a case removes its
-files. Do not send sensitive pictures.
+Real cases and toys are deleted 30 days after the deadline or earlier
+when the owner ends the case. Do not send sensitive pictures.
 
 `internal.usage.reserveVision` reserves all three limits in one transaction.
 Set each optional value with `npx convex env set NAME`. Zero or invalid
@@ -124,15 +124,63 @@ settings turn off external checks. The daily limits reset at midnight UTC.
 
 The visitor counter uses a daily hash of the address from Convex request
 metadata and expires at midnight UTC. Shared networks share a budget, as
-do requests without an address. A denied check spends no additional slots.
+do web requests without an address. Telegram uses a hash of the chat instead.
+A shared Telegram cap of 60 submissions per minute covers creation and
+uploads. A proof counts once under the four uploads per chat per minute.
+A denied check spends no additional Groq slots.
 
 Before another limited call, an internal caller reserves one slot with
 `internal.usage.reserveDaily` using a stable `service` name and `limit`.
 Proceed only on `true`. The check and increment are atomic and reset at
 midnight UTC.
 
-The separate [Telegram experiment](../docs/photon-findings.md) still
-runs independently. No case job sends a Telegram message.
+## Telegram game
+
+Use the [phone test](../docs/telegram-test.md) on development. The site
+creates a random invitation on demand. Only its hash is stored. It opens
+a new conversation once within ten minutes and grants no case access.
+A private /start also works. HELP and STATUS return the current step.
+YES accepts the suggested name. NEW replaces a finished case. STOP ends
+the game and deletes the case and photos, including unfinished toy setup.
+Photon retains separate message records. This app cannot delete them.
+
+Each incoming message claims a receipt and changes the chat in a single
+mutation. Photon also deduplicates webhook deliveries. The bot treats a
+captioned photo as one attachment. It ignores caption commands. A setup
+or proof request gets an ID before download. Retries require the same
+live request and are limited to three attempts. The worker checks the
+same request again before spending a Groq slot. A proof can still win
+on time if it was submitted before the deadline. Proof bytes never
+enter case storage on Telegram.
+
+The [observed Telegram photos](../docs/photon-findings.md) were JPEGs
+under 150 kB. The download limit is 8 MiB, 8,192 pixels per side and
+12,582,912 pixels total. JPEG and non-interlaced PNG are decoded with
+size checks, resized to 1,280 pixels for toys or 768 for proofs, then
+re-encoded as metadata-free JPEG up to 1 MiB. The server derives the
+smaller toy check image from that same JPEG. PNG decoding uses pngjs.
+
+A duration like 15 minutes or 1 hour needs no time zone. Tonight ends
+at the next local midnight and tomorrow at the following one. A bare
+clock time means its next occurrence. A time that falls in a daylight
+saving gap or overlap prompts for a different time. Named zones such
+as America/New_York and UTC offsets are supported. IST means India.
+The same 15-minute to 7-day bounds apply on the web and in Telegram.
+
+The shared scheduler queues Telegram events only for linked cases.
+The opening covers tape 1. Tapes 2 and 3, membership and release also
+use a toy still and a plain caption with a read-only link. A failed
+upload falls back to text. After any upload, the dispatch mutation
+rechecks the case and channel, consumes the event's send permission and
+writes to Photon's outbox atomically. Photon controls delivery and
+retries after that point. An already queued message cannot be recalled.
+
+For development set PHOTON_PROJECT_ID, PHOTON_API_KEY and
+PHOTON_WEBHOOK_SECRET via `npx convex env set NAME`. Register the
+message.received event for API version 2026-07-01 at the development
+Convex site path `/photon/webhook`. The hook precedes static hosting.
+Run `npx convex dev --once` and `npx @convex-dev/static-hosting upload --build`
+to serve the development UI and case links from the same site.
 
 ## Sample images
 

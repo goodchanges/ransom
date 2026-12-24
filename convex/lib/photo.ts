@@ -9,12 +9,28 @@ function invalid(): never {
   throw new Error("Upload a re-encoded JPEG up to 1280 pixels per side and 1 MiB.");
 }
 
+export function validatePhoto(bytes: ArrayBuffer) {
+  return parseJpeg(bytes, 1280, 1024 * 1024);
+}
+
+// Telegram skips browser re-encoding. This larger envelope is only for
+// decoding. Re-encoded output must still pass the normal upload validator.
+export const telegramMaxBytes = 8 * 1024 * 1024;
+export const telegramMaxSide = 8192;
+export const telegramMaxPixels = 12 * 1024 * 1024;
+
+export function validateTelegramJpeg(bytes: ArrayBuffer) {
+  const photo = parseJpeg(bytes, telegramMaxSide, telegramMaxBytes);
+  if (photo.width * photo.height > telegramMaxPixels) invalid();
+  return photo;
+}
+
 // Validate the container of an 8-bit baseline or progressive JPEG. Strip
 // metadata by segment length so compressed pixels are preserved verbatim.
-export function validatePhoto(bytes: ArrayBuffer): { width: number; height: number; jpeg: ArrayBuffer } {
+function parseJpeg(bytes: ArrayBuffer, maxSide: number, maxBytes: number) {
   const data = new DataView(bytes);
   const size = data.byteLength;
-  if (size < 4 || size > 1024 * 1024 || data.getUint16(0) !== 0xffd8) invalid();
+  if (size < 4 || size > maxBytes || data.getUint16(0) !== 0xffd8) invalid();
 
   let photo: { width: number; height: number } | undefined;
   let quantization = false;
@@ -48,7 +64,7 @@ export function validatePhoto(bytes: ArrayBuffer): { width: number; height: numb
       const width = data.getUint16(pos + 5);
       const channels = data.getUint8(pos + 7);
       if (length !== 8 + 3 * channels || (channels !== 1 && channels !== 3) ||
-          !width || !height || width > 1280 || height > 1280) invalid();
+          !width || !height || width > maxSide || height > maxSide) invalid();
       photo = { width, height };
     } else if (marker === 0xdb) {
       if (length < 67) invalid();

@@ -7,7 +7,7 @@ export const mouth = v.object({ x: v.number(), y: v.number(), width: v.number() 
 export const tapeNumber = v.union(v.literal(1), v.literal(2), v.literal(3));
 const job = v.id("_scheduled_functions");
 const caseId = v.id("cases");
-const event = { caseId, sequence: v.number(), at: v.number() };
+const event = { caseId, sequence: v.number(), at: v.number(), delivery: v.optional(job) };
 const line = {
   speaker: v.union(v.literal("Boss"), v.literal("Kevin"), v.literal("Toy")), text: v.string(),
 };
@@ -31,7 +31,7 @@ const story = v.union(
 
 export default defineSchema({
   cases: defineTable({
-    story, demo: v.boolean(), onBoard: v.boolean(),
+    story, channelId: v.optional(v.id("channels")), demo: v.boolean(), onBoard: v.boolean(),
     viewToken: v.string(), ownerHash: v.string(), shareToken: v.optional(v.string()),
     toyFile: v.optional(v.id("_storage")), photoWidth: v.number(), photoHeight: v.number(),
     mouth, frameWidth: v.optional(v.number()), lineSeed: v.number(),
@@ -49,7 +49,19 @@ export default defineSchema({
 
   tapes: defineTable({ caseId, number: tapeNumber, eventId: v.id("events") })
     .index("by_case", ["caseId", "number"]),
-  channels: defineTable({ caseId, telegramId: v.string() }).index("by_case", ["caseId"]),
+  // Only the verified webhook can create a chat. Credentials are server-only.
+  channels: defineTable({
+    telegramId: v.string(), caseId: v.optional(caseId), ownerToken: v.optional(v.string()),
+    step: v.optional(v.union(...(["toy", "name", "chore", "deadline", "zone", "active", "declined"] as const)
+      .map(step => v.literal(step)))),
+    ticket: v.optional(v.string()), mouth: v.optional(mouth), toyName: v.optional(v.string()),
+    chore: v.optional(v.string()), localTime: v.optional(v.string()),
+    pendingId: v.optional(v.string()), pendingUntil: v.optional(v.number()),
+    attempt: v.optional(v.number()), photoJob: v.optional(job), expiryJob: v.optional(job), setupUntil: v.optional(v.number()), toyJob: v.optional(job),
+  }).index("by_case", ["caseId"]).index("by_chat", ["telegramId"]),
+
+  telegramStarts: defineTable({ hash: v.string(), expiresAt: v.number() }).index("by_hash", ["hash"]),
+  telegramReceipts: defineTable({ hash: v.string() }).index("by_hash", ["hash"]),
 
   checkedToys: defineTable({
     ticketHash: v.string(), file: v.id("_storage"), width: v.number(), height: v.number(),

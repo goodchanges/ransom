@@ -17,7 +17,7 @@ const clockAction = v.union(
   v.object({ type: v.literal("expireProof"), id: v.string() }),
 );
 
-async function cancelPending(ctx: MutationCtx, jobs: Job[]) {
+export async function cancelPending(ctx: MutationCtx, jobs: Job[]) {
   for (const id of jobs) {
     const job = await ctx.db.system.get("_scheduled_functions", id);
     if (job?.state.kind === "pending") await ctx.scheduler.cancel(id);
@@ -32,25 +32,38 @@ export async function saveStep(ctx: MutationCtx, row: Case, step: ReturnType<typ
   const occurrences = { ...row.occurrences };
   for (const kind of step.events) {
     const event = { caseId: row._id, sequence: ++eventCount, at: Date.now() };
+    let eventId: Id<"events">;
     if (kind === "tape1" || kind === "tape2" || kind === "tape3") {
       const number = kind === "tape1" ? 1 : kind === "tape2" ? 2 : 3;
       const scene = [...tapeScene(row.lineSeed, number)];
-      const eventId = await ctx.db.insert("events", { ...event, kind, scene });
+      eventId = await ctx.db.insert("events", { ...event, kind, scene });
       await ctx.db.insert("tapes", { caseId: row._id, number, eventId });
     } else {
       const occurrence = occurrences[kind] ?? 0;
       // A check may produce two events, e.g. a rejection and an honour offer.
       // Only the verdict itself carries the observation or recording label.
-      const detail = kind === "failed" ? { unavailable: proof?.unavailable ?? false } :
+      const detail = kind === "failed" ? { unavailable: proof?.unavailable ?? false, photoIssue: proof?.photoIssue } :
         kind === "joined" || kind === "honourOffered" ? undefined : proof;
       const line = lineFor(kind, step.state, row.lineSeed, occurrence, detail);
       occurrences[kind] = occurrence + 1;
-      await ctx.db.insert("events", { ...event, kind, ...line, ...(detail?.recorded && kind !== "failed" ? { recorded: true } : {}) });
+      eventId = await ctx.db.insert("events", { ...event, kind, ...line, ...(detail?.recorded && kind !== "failed" ? { recorded: true } : {}) });
+    }
+    // The opening doubles as tape 1. An honour offer accompanies the second verdict.
+    if (row.channelId && kind !== "tape1" && kind !== "honourOffered") {
+      const delivery = await ctx.scheduler.runAfter(0, internal.telegramDelivery.deliver, { eventId });
+      await ctx.db.patch(eventId, { delivery });
     }
   }
   if (row.story.pendingProof?.id !== step.state.pendingProof?.id) {
     if (row.story.pendingProof && step.events.includes("failed")) {
       await removeProof(ctx, row._id, row.story.pendingProof.id, true);
+    }
+    if (row.channelId && row.story.pendingProof) {
+      const chat = await ctx.db.get(row.channelId);
+      if (chat?.pendingId === row.story.pendingProof.id) {
+        if (chat.photoJob) await cancelPending(ctx, [chat.photoJob]);
+        await ctx.db.patch(chat._id, { pendingId: undefined, pendingUntil: undefined, attempt: undefined, photoJob: undefined });
+      }
     }
     await cancelPending(ctx, checkJobs);
     checkJobs = [];
@@ -88,6 +101,7 @@ export async function scheduleCase(ctx: MutationCtx, row: Case, state: StoryCase
     }
   }
   if (row.demo) jobs.push(await ctx.scheduler.runAt(cleanupAt(row), internal.schedule.deleteDemo, { caseId }));
+  else jobs.push(await ctx.scheduler.runAt(state.deadlineAt + 30 * day, internal.schedule.deleteReal, { caseId }));
   await ctx.db.patch(caseId, { jobs });
 }
 
@@ -123,7 +137,11 @@ async function clearChildren(ctx: MutationCtx, id: Id<"cases">) {
   let more = photos.length === 8;
   for (const table of ["events", "tapes", "channels"] as const) {
     const rows = await ctx.db.query(table).withIndex("by_case", q => q.eq("caseId", id)).take(100);
-    for (const row of rows) await ctx.db.delete(row._id);
+    for (const row of rows) {
+      if ("delivery" in row && row.delivery) await cancelPending(ctx, [row.delivery]);
+      if ("photoJob" in row && row.photoJob) await cancelPending(ctx, [row.photoJob]);
+      await ctx.db.delete(row._id);
+    }
     if (rows.length === 100) more = true;
   }
   if (more) await ctx.scheduler.runAfter(0, internal.schedule.drain, { caseId: id });
@@ -142,6 +160,14 @@ export async function removeCase(ctx: MutationCtx, row: Case) {
   await ctx.db.delete(row._id);
   await clearChildren(ctx, row._id);
 }
+
+export const deleteReal = internalMutation({
+  args: { caseId },
+  handler: async (ctx, { caseId }): Promise<void> => {
+    const row = await ctx.db.get(caseId);
+    if (row && !row.demo && Date.now() >= row.story.deadlineAt + 30 * day) await removeCase(ctx, row);
+  },
+});
 
 export const deleteDemo = internalMutation({
   args: { caseId },

@@ -1,7 +1,7 @@
 import { durationForCase } from "../convex/lib/story";
 import type { Mouth } from "./components/tapeScene";
 
-export const toyPrivacy = "Photos go to Groq for checks. Toys and objects only. Deleted on refusal, after 15 min if unused, after 24 h in demos or on End case.";
+export const toyPrivacy = "Photos go to Groq for checks. Toys and objects only. We delete refused photos immediately, unused ones after 15 min and demos after 24 h. Other cases and toys are deleted on End case or 30 days after the deadline.";
 export const proofPrivacy = "We send photos to Groq for checks. Toys and objects only. Deleted within 24 h or immediately if refused.";
 
 export function photoSize(width: number, height: number, limit: 768 | 1280 = 1280) {
