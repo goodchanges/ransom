@@ -13,7 +13,7 @@
 - **Auth:** Other
 - **AI models:** qwen/qwen3.8-27b
 - **Started:** 2026-12-23T15:01:35Z
-- **Last updated:** 2026-12-24T07:11:21Z
+- **Last updated:** 2026-12-24T07:22:12Z
 
 ## Partner evidence
 
@@ -139,3 +139,9 @@ All 361 tests, type checking and the build passed. A local review covered public
 Production launched through `npx @convex-dev/static-hosting deploy`. The public script matched the build. Chrome used the production Convex connection at 360×740 and 1366×768. Both runs verified the Telegram button and the read-only case view. The phone run freed the toy after two rejections. The desktop run watched all three tapes, skipped ahead to membership and won the toy back. Both test cases and their events were gone after End case.
 The hosted teddy matched the bundled file. An unsigned POST to `/photon/webhook` returned HTTP 401. Daily photo budgets were set to 10 on development and 85 on production.
 Only the production Photon destination was enabled. The phone tester confirmed that the introduction and pictures arrived in order without duplicates, tape 1 played, and STOP expired the link. The outbox showed one reply to one STATUS, membership at 90 seconds and a recorded win-back after reply 3. All six case links used the live site. Development received and sent nothing during the test. Production used zero Groq checks. A fresh camera photo still needs a live acceptance test. See `docs/photon-findings.md` for timings.
+
+### 2026-12-24 - b773f59
+
+Restored the three desk filenames and kept their screen-reader descriptions. Chrome verified the live proof buttons at seven widths from 320 to 1366 pixels. At 360 pixels the longest filename wrapped onto two lines without clipping.
+One live check of the bundled teddy exercised the uploaded-toy setup. The skip hint appeared only in the 90-second game. Both tape skips and “Let them join” worked. The test games were ended.
+The homepage now serves Open Graph and Twitter metadata before JavaScript runs. The 1200×630 card uses the actual logo and a frame from tape 2. Requests with Twitter, Facebook and Telegram crawler user agents returned the published JPEG and matching tags. Type checking, all 362 tests and the build passed. Convex static hosting published the frontend update.
