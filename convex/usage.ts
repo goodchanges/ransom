@@ -51,6 +51,13 @@ export async function throttle(ctx: MutationCtx, operation: "create" | "upload" 
   }
 }
 
+// Commit before JPEG validation so a failed web upload still counts. Telegram
+// reserves its own upload in the chat transaction before downloading the file.
+export const reserveToyUpload = internalMutation({
+  args: {},
+  handler: ctx => throttle(ctx, "upload"),
+});
+
 export const reserveDaily = internalMutation({
   args: { service: v.string(), limit: v.number() },
   returns: v.boolean(),

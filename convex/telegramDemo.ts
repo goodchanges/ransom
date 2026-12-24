@@ -6,6 +6,7 @@ import { createForOwner } from "./cases";
 import { uploadPicture } from "./lib/photonUpload";
 import { validatePhoto } from "./lib/photo";
 import { cancelPending } from "./schedule";
+import { demoDelay } from "./telegramDelivery";
 import { digest, throttle } from "./usage";
 
 const teddy = samples.find(s => s.id === "toy-2")!;
@@ -13,9 +14,9 @@ const channelId = v.id("channels");
 
 // A fresh channel ID is the claim for this preparation. STOP or NEW deletes
 // it, so an old upload can never open a game in a replacement chat.
-export async function prepareDemo(ctx: MutationCtx, telegramId: string) {
+export async function prepareDemo(ctx: MutationCtx, telegramId: string, lastSend?: string) {
   await throttle(ctx, "create", await digest(telegramId));
-  const channelId = await ctx.db.insert("channels", { telegramId, step: "preparing" });
+  const channelId = await ctx.db.insert("channels", { telegramId, step: "preparing", lastSend });
   const photoJob = await ctx.scheduler.runAfter(0, internal.telegramDemo.prepare, { channelId });
   // If the action stalls or dies, start with text and the tape link.
   const expiryJob = await ctx.scheduler.runAfter(15_000, internal.telegramDemo.start, { channelId });
@@ -47,6 +48,12 @@ export const start = internalMutation({
     if (chat?.step !== "preparing") return;
     if (chat.expiryJob) await cancelPending(ctx, [chat.expiryJob]);
     if (chat.photoJob) await cancelPending(ctx, [chat.photoJob]);
+    const delay = await demoDelay(ctx, chat);
+    if (delay) {
+      const expiryJob = await ctx.scheduler.runAfter(delay, internal.telegramDemo.start, { channelId, picture });
+      await ctx.db.patch(channelId, { expiryJob, photoJob: undefined });
+      return;
+    }
     const { caseId, ownerToken } = await createForOwner(ctx, {
       demo: true, toy: { sample: teddy.id }, toyName: teddy.name, chore: "Clean my desk",
     }, { id: channelId, chatHash: await digest(chat.telegramId) });

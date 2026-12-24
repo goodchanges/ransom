@@ -83,6 +83,16 @@ it("gives the disclosure before downloading even a first-contact photo, and decl
   expect(download).not.toHaveBeenCalled();
 });
 
+it("refuses concurrent group DEMO requests once and retains only a prefixed digest", async () => {
+  const { receive, send, chats, upload, row } = setup();
+  await Promise.all(["a", "b"].map(id => receive("DEMO", id, "group-chat", "group")));
+  expect(send).toHaveBeenCalledOnce();
+  expect(await chats()).toMatchObject({ step: "declined", telegramId: expect.stringMatching(/^declined:[a-f0-9]{64}$/) });
+  expect(JSON.stringify(await chats())).not.toContain("group-chat");
+  expect(await row()).toBeNull();
+  expect(upload).not.toHaveBeenCalled();
+});
+
 it("consumes a single-use link once, expires it after 10 minutes and never resets setup", async () => {
   const { t, receive, chats, advance, last, send } = setup();
   const get = async () => new URL(await t.mutation(api.agent.startLink, {}));
@@ -189,7 +199,10 @@ it("uses one engine for concurrent deadline messages, repeated starts, status an
   expect(last()).toContain("Loyalty");
   expect((await row())?._id).toBe(game._id);
   const view = { viewToken: game.viewToken };
-  const publicData = JSON.stringify([await t.query(api.cases.get, view), await t.query(api.cases.events, view)]);
+  const publicCase = await t.query(api.cases.get, view);
+  expect(publicCase?.proofInChat).toBe(true);
+  const publicData = JSON.stringify([publicCase, await t.query(api.cases.events, view)]);
+  expect(publicData).not.toContain(chat._id);
   expect(publicData).not.toContain(chat.telegramId);
   expect(publicData).not.toContain(chat.ownerToken);
   expect(JSON.stringify(messages())).not.toContain(chat.ownerToken);
@@ -481,9 +494,12 @@ it("offers DEMO at first contact and creates one private spoon case from two DEM
   expect(game.toyFile).toBeUndefined();
   expect(messages().at(-1)?.content).toMatchObject({ type: "attachment", attachmentId: "mock-picture" });
   for (const label of ["90 seconds", "spoon", "1. desk.jpg", "2. desk final.jpg", "3. desk final FINAL.jpg",
-    "demos after 24 hours", site + "/case/" + game.viewToken]) {
+    "recorded verdict", site + "/case/" + game.viewToken]) {
     expect(content().at(-1)).toContain(label);
   }
+  expect(content()).toHaveLength(2);
+  expect(content()[1]).toMatch(/3\. desk final FINAL\.jpg$/);
+  expect(content()[1]).not.toMatch(/Groq|STOP|24 hours|Photon/);
   await receive("DEMO");
   expect((await row())?._id).toBe(game._id);
   expect(await kinds()).toEqual(["opening", "tape1"]);
@@ -491,6 +507,64 @@ it("offers DEMO at first contact and creates one private spoon case from two DEM
   expect(upload).toHaveBeenCalledOnce();
   expect(toy).not.toHaveBeenCalled();
   expect(proof).not.toHaveBeenCalled();
+});
+
+it("sends the usual introduction before a first DEMO, including a fresh start after STOP", async () => {
+  const { begin, receive, content, messages, row, advance } = demoSetup();
+  await begin();
+  const intro = content()[0]!;
+  expect(intro).toMatch(/^This is a game/);
+  for (const phrase of ["STOP", "Groq", "Photon", "demos after 24 hours", "DEMO"]) expect(intro).toContain(phrase);
+  expect(messages()[0]?.turnId).toBe("turn-msg-1");
+  expect(messages()[1]?.turnId).toBeUndefined();
+  expect(content()[1]).toContain("Watch tape 1");
+  const original = (await row())!;
+  await receive("STOP");
+  await receive("/start");
+  expect(content().at(-1)).toBe(intro);
+  await receive("STOP");
+  await Promise.all([receive("Demo!"), receive("DEMO")]);
+  await advance();
+  expect(content().slice(-2)).toEqual([intro, expect.stringContaining("Watch tape 1")]);
+  expect(content().filter(m => m === intro)).toHaveLength(3);
+  expect((await row())?._id).not.toBe(original._id);
+});
+
+it.each(["DEMO", "/start"])("waits for a pending %s introduction before starting the demo clock", async first => {
+  const { receive, send, outbox, advance, row, content, messages, upload } = demoSetup();
+  send.mockResolvedValueOnce({ queued: true, idempotencyKey: "welcome" });
+  const previous = { idempotencyKey: "welcome", attempts: 1, queuedAt: Date.now(), kind: "sendMessage" } as const;
+  outbox.mockResolvedValue([{ ...previous, status: "pending" }]);
+  await receive(first);
+  if (first === "/start") await receive("DEMO");
+  await advance(1_000);
+  expect(await row()).toBeNull();
+  expect(content()).toHaveLength(1);
+  expect(content()[0]).toContain("Groq");
+  expect(upload).toHaveBeenCalledOnce();
+  outbox.mockResolvedValue([{ ...previous, status: "sent", sentAt: Date.now() }]);
+  const ready = Date.now();
+  await advance(500);
+  expect((await row())?.story.startAt).toBeGreaterThanOrEqual(ready);
+  expect(content()).toHaveLength(2);
+  expect(messages()[1]?.content).toMatchObject({ type: "attachment", attachmentId: "mock-picture" });
+  expect(upload).toHaveBeenCalledOnce();
+});
+
+it("bounds a stuck introduction and still gives the player a full 90 seconds", async () => {
+  const { receive, outbox, advance, row, content } = demoSetup();
+  const started = Date.now();
+  outbox.mockResolvedValue([{ idempotencyKey: "mock", status: "sending", attempts: 1,
+    queuedAt: started, kind: "sendMessage" }]);
+  await receive("DEMO");
+  await advance(9_990);
+  expect(await row()).toBeNull();
+  await advance(10);
+  const game = (await row())!;
+  expect(game.story.startAt - started).toBe(10_000);
+  expect(game.story.deadlineAt - game.story.startAt).toBe(90_000);
+  expect(content()).toHaveLength(2);
+  expect(content()[1]).toContain("Watch tape 1");
 });
 
 it("plays 1, 2, 3 with recorded observations only, then starts a fresh demo after release", async () => {
@@ -539,16 +613,21 @@ it("uses one prepared teddy and sends both Kevin lines, both tapes, membership a
   await receive("3");
   await advance();
   expect((await row())?.story.release).toBe("wonBack");
-  const lines = content();
+  const lines = content().slice(1);
   expect(lines[0]).toContain("Watch tape 1");
   expect(lines[1]).toMatch(/^Kevin: /);
   expect(lines[2]).toMatch(/^Tape 2/);
   expect(lines[3]).toMatch(/^Kevin: /);
   expect(lines[4]).toMatch(/^Tape 3/);
-  expect(lines[5]).toContain("joined");
+  for (const prompt of lines.slice(5, 7)) {
+    expect(prompt).toContain("joined");
+    expect(prompt).toMatch(/win (them|him) back/i);
+    expect(prompt).toContain("Reply 1, 2 or 3 for a recorded verdict");
+    expect(prompt).toContain("1. desk.jpg\n2. desk final.jpg\n3. desk final FINAL.jpg");
+  }
   expect(lines.at(-1)).toMatch(/^Recorded verdict/);
   for (const i of [0, 2, 4, 5, 7]) {
-    expect(messages()[i]?.content).toMatchObject({ type: "attachment", attachmentId: "mock-picture" });
+    expect(messages()[i + 1]?.content).toMatchObject({ type: "attachment", attachmentId: "mock-picture" });
     expect(lines[i]).toContain(site + "/case/" + game.viewToken);
   }
   expect(upload).toHaveBeenCalledOnce();
@@ -660,18 +739,88 @@ it("orders delayed jobs by sequence, then waits for the preceding Photon send", 
   const aside = events.find(e => e.kind === "aside")!;
   // Run the tape job before Kevin's earlier job gets a chance to dispatch.
   await t.mutation(internal.telegramDelivery.dispatch, { eventId: tape._id });
-  expect(content()).toHaveLength(1);
+  expect(content()).toHaveLength(2);
   await t.mutation(internal.telegramDelivery.dispatch, { eventId: aside._id });
   expect(content().at(-1)).toMatch(/^Kevin: /);
   outbox.mockResolvedValue([{ idempotencyKey: "mock", status: "sending", attempts: 1,
     queuedAt: Date.now(), kind: "sendMessage" }]);
   await advance(550);
-  expect(content()).toHaveLength(2);
+  expect(content()).toHaveLength(3);
   outbox.mockResolvedValue([{ idempotencyKey: "mock", status: "sent", attempts: 1,
     queuedAt: Date.now(), kind: "sendMessage", sentAt: Date.now() }]);
   await advance(550);
-  expect(content()).toHaveLength(3);
+  expect(content()).toHaveLength(4);
   expect(content().at(-1)).toMatch(/^Tape 2/);
+});
+
+it("stops waiting after ten seconds for a stuck send and queues Kevin just once", async () => {
+  const { begin, row, content, outbox, advance } = demoSetup();
+  await begin();
+  const game = (await row())!;
+  outbox.mockResolvedValue([{ idempotencyKey: "mock", status: "pending", attempts: 1,
+    queuedAt: Date.now(), kind: "sendMessage" }]);
+  await advance(game.story.startAt + 22_500 + 9_990 - Date.now());
+  expect(content()).toHaveLength(2);
+  await advance(10);
+  expect(content().at(-1)).toMatch(/^Kevin: /);
+  await advance(1_000);
+  expect(content()).toHaveLength(3);
+});
+
+it("overtakes a stuck event after ten seconds and drops it if its job wakes later", async () => {
+  const { t, begin, row, content, advance, chats } = demoSetup();
+  await begin();
+  const game = (await row())!;
+  vi.setSystemTime(game.story.startAt + 45_000);
+  await t.mutation(internal.schedule.tick, {
+    caseId: game._id, action: { type: "tape", tape: 2 }, startAt: game.story.startAt,
+  });
+  const events = await t.run(ctx => ctx.db.query("events").collect());
+  const aside = events.find(e => e.kind === "aside")!;
+  const tape = events.find(e => e.kind === "tape2")!;
+  await t.run(ctx => ctx.scheduler.cancel(aside.delivery!));
+  await advance(9_990);
+  expect(content()).toHaveLength(2);
+  await advance(10);
+  expect(content().at(-1)).toMatch(/^Tape 2/);
+  expect((await chats())?.lastSequence).toBe(tape.sequence);
+  await t.mutation(internal.telegramDelivery.dispatch, { eventId: aside._id });
+  await advance(1_000);
+  expect(content()).toHaveLength(3);
+  expect((await chats())?.lastSequence).toBe(tape.sequence);
+  expect((await t.run(ctx => ctx.db.get(aside._id)))?.delivery).toBeUndefined();
+});
+
+it.each(["STOP", "3"])("never leaks a delayed aside after %s", async command => {
+  const { begin, row, receive, outbox, advance, content } = demoSetup();
+  await begin();
+  const game = (await row())!;
+  outbox.mockResolvedValue([{ idempotencyKey: "mock", status: "sending", attempts: 1,
+    queuedAt: Date.now(), kind: "sendMessage" }]);
+  await advance(game.story.startAt + 23_000 - Date.now());
+  expect(content()).toHaveLength(2);
+  await receive(command);
+  outbox.mockResolvedValue([]);
+  await advance(11_000);
+  expect(content()).toHaveLength(3);
+  if (command === "STOP") expect(await row()).toBeNull();
+  else expect((await row())?.story.status).toBe("freed");
+  expect(content().at(-1)).toMatch(command === "STOP" ? /deleted/ : /^Recorded verdict/);
+});
+
+it("cancels the pending introduction wait on STOP", async () => {
+  const { receive, advance, row, chats, content, outbox } = demoSetup();
+  outbox.mockResolvedValue([{ idempotencyKey: "mock", status: "pending", attempts: 0,
+    queuedAt: Date.now(), kind: "sendMessage" }]);
+  await receive("DEMO");
+  await advance(500);
+  expect((await chats())?.step).toBe("preparing");
+  await receive("STOP");
+  await advance(16_000);
+  expect(await row()).toBeNull();
+  expect(await chats()).toBeNull();
+  expect(content()).toHaveLength(2);
+  expect(content().at(-1)).toContain("deleted");
 });
 
 it("STOP invalidates the preparation and prevents a late upload from opening a case", async () => {
@@ -684,8 +833,8 @@ it("STOP invalidates the preparation and prevents a late upload from opening a c
   await advance(91_000);
   expect(await row()).toBeNull();
   expect(await chats()).toBeNull();
-  expect(content()).toHaveLength(1);
-  expect(content()[0]).toContain("deleted");
+  expect(content()).toHaveLength(2);
+  expect(content()[1]).toContain("deleted");
 });
 
 it("starts once with a link if picture preparation dies and ignores the late picture", async () => {
@@ -699,8 +848,8 @@ it("starts once with a link if picture preparation dies and ignores the late pic
   await t.mutation(internal.telegramDemo.start, { channelId: chat._id, picture: "late" });
   await advance();
   expect((await row())?._id).toBe(game._id);
-  expect(content()).toHaveLength(1);
-  expect(content()[0]).toContain(site + "/case/" + game.viewToken);
+  expect(content()).toHaveLength(2);
+  expect(content()[1]).toContain(site + "/case/" + game.viewToken);
 });
 
 it("deletes a demo and its Telegram link at 24 hours even if the toy joined", async () => {

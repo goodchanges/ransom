@@ -62,12 +62,19 @@ export function Home({ connected }: { connected: boolean }) {
   return <>
     <header className="site-head">
       <Logo />
-      <button type="button" className="text-action" onClick={() => help.current?.showModal()}><Icon name="help" />How to play</button>
+      <nav aria-label="Game options">
+        <button type="button" className="text-action telegram-link" disabled={!connected || !!pending}
+          aria-label="Play for real on Telegram" onClick={() => void telegram()}>
+          <Icon name="send" /><span><span className="wide">Play for real on </span>Telegram</span>
+        </button>
+        <button type="button" className="text-action help-link" aria-label="How to play"
+          onClick={() => help.current?.showModal()}><Icon name="help" /><span className="wide">How to play</span></button>
+      </nav>
     </header>
     <main className="pitch">
       <div className="demand">
         <h1>We have<br /> your <span>teddy.<Underline /></span></h1>
-        <p>Two useless kidnappers. One chore. Get it done in <strong>90 seconds</strong> or your toy joins the gang.</p>
+        <p>Two useless kidnappers want proof of a clean desk. Send a sample photo in <strong>90 seconds</strong> or your toy joins the gang.</p>
       </div>
       <div className="preview">
         <div className="preview-inner">
@@ -93,8 +100,6 @@ export function Home({ connected }: { connected: boolean }) {
         <button className="other-choice text-action" disabled={!connected || !!pending} onClick={() => setOwn(true)}>
           <Icon name="upload" />Use my own toy
         </button>
-        <button type="button" className="text-action telegram-link" disabled={!connected || !!pending}
-          onClick={() => void telegram()}>Play for real on Telegram <Icon name="arrow" /></button>
         {resume && <a className="text-action resume" href={casePath(resume)}>Return to my case <Icon name="arrow" /></a>}
       </section>
     </main>
@@ -105,6 +110,7 @@ export function Home({ connected }: { connected: boolean }) {
         <h2 id="help-title">How to play</h2>
         <ol>
           <li>Pick a sample toy for a 90-second case or upload your own toy and choose a deadline.</li>
+          <li>Playing in Telegram? Tap Start and reply <strong>DEMO</strong> for the same 90-second game.</li>
           <li>Watch the tapes. Send proof of your chore with the requested object in the photo. The sample photos use recorded checks.</li>
           <li>Get your toy back before time runs out. Too late? You can still win a new gang member back.</li>
         </ol>

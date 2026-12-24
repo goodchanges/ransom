@@ -75,3 +75,15 @@ export const sampleProofs = {
     }
   }
 } as const satisfies Record<string, { photo: string; report: ProofReport }>;
+
+// Preserve the original observation in the case history. In the short
+// verdict, let the Boss speak without reading the photo inventory first.
+export function verdictLine(event: { text: string; recorded?: boolean }) {
+  if (event.recorded) {
+    for (const { report } of Object.values(sampleProofs)) {
+      const observation = report.note + " ";
+      if (event.text.startsWith(observation)) return event.text.slice(observation.length);
+    }
+  }
+  return event.text;
+}

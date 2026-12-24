@@ -1,5 +1,6 @@
 import { deskChoices } from "../src/samples";
 import { prepareDemo } from "./telegramDemo";
+import { demoChoices } from "./telegramDelivery";
 import type { Turn } from "@photon-ai/convex";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
@@ -188,12 +189,24 @@ const incoming = {
   text: v.string(), attachmentId: v.optional(v.string()),
 };
 
-async function advance(ctx: MutationCtx, input: { spaceId: string; direct: boolean; text: string; attachmentId?: string }) {
+type Incoming = { spaceId: string; turnId: string; direct: boolean; text: string; attachmentId?: string };
+
+async function welcome(ctx: MutationCtx, { spaceId, turnId }: Incoming, command: string) {
+  const text = intro + (command === "HELP" ? "\n" + help : "") + "\n\n" + demoOffer;
+  const sent = await photon.sendMessage(ctx, { spaceId, turnId, content: plain(text) });
+  if (!sent.queued) throw new Error("Introduction was not queued");
+  return sent.idempotencyKey;
+}
+
+async function advance(ctx: MutationCtx, input: Incoming) {
   const { spaceId, direct, text, attachmentId } = input;
   let chat = await ctx.db.query("channels").withIndex("by_chat", q => q.eq("telegramId", spaceId)).unique();
   if (!direct) {
+    // Honour older refusals stored under the raw space ID too.
     if (chat) return null;
-    await ctx.db.insert("channels", { telegramId: spaceId, step: "declined" });
+    const telegramId = "declined:" + await digest(spaceId);
+    if (await ctx.db.query("channels").withIndex("by_chat", q => q.eq("telegramId", telegramId)).first()) return null;
+    await ctx.db.insert("channels", { telegramId, step: "declined" });
     return "This is a game for private chats. Please message me directly.";
   }
   if (chat?.step === "declined") return null;
@@ -215,12 +228,18 @@ async function advance(ctx: MutationCtx, input: { spaceId: string; direct: boole
   if (command === "DEMO") {
     if (chat?.step === "preparing") return null;
     if (row && row.story.status !== "freed") {
+      if (row.demo && row.story.status === "joined") {
+        return "Mr. Buttons joined the gang. Win him back with a clean desk and a spoon.\n\n" + demoChoices;
+      }
       return row.demo ? "Mr. Buttons is already with us. Send STATUS for the case."
         : "One case at a time. Send STOP to end it first.";
     }
     if (row) await removeCase(ctx, row);
     else if (chat) await clearSetup(ctx, chat);
-    await prepareDemo(ctx, spaceId);
+    // /start and DEMO may arrive almost together. Carry the pending
+    // introduction across setup, or queue it now on a fresh private chat.
+    const lastSend = chat ? chat.lastSend : await welcome(ctx, input, command);
+    await prepareDemo(ctx, spaceId, lastSend);
     return null;
   }
   if (command === "STOP" || command === "NEW") {
@@ -231,9 +250,10 @@ async function advance(ctx: MutationCtx, input: { spaceId: string; direct: boole
     chat = null;
   }
   if (!chat) {
-    const id = await ctx.db.insert("channels", { telegramId: spaceId, step: "toy" });
+    const lastSend = await welcome(ctx, input, command);
+    const id = await ctx.db.insert("channels", { telegramId: spaceId, step: "toy", lastSend });
     await setupTimer(ctx, (await ctx.db.get(id))!);
-    return intro + (command === "HELP" ? "\n" + help : "") + "\n\n" + demoOffer;
+    return null;
   }
   if (command === "HELP") return help + "\n" + (row ? status(row) : prompt(chat));
   if (command === "STATUS" || command === "START" || start) return row ? status(row) : prompt(chat);

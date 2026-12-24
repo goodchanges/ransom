@@ -4,7 +4,7 @@ import { convexTest } from "convex-test";
 import { api, internal } from "../convex/_generated/api";
 import { stageToy, startProof, applyVerdict } from "../convex/cases";
 import { checkTelegramToy, checkTelegramProof } from "../convex/vision";
-import { digest } from "../convex/usage";
+import { digest, reserveToyUpload } from "../convex/usage";
 import schema from "../convex/schema";
 import { validatePhoto } from "../convex/lib/photo";
 import { checkImage } from "../convex/lib/checkImage";
@@ -53,6 +53,29 @@ async function uploaded(t = convexTest(schema, modules)) {
   });
   return { t, owner, view, read, check, file, events };
 }
+
+it("counts each attempted toy upload once per address before validating the JPEG or calling Groq", async () => {
+  const t = convexTest(schema, modules);
+  const first = t.withRequestMetadata({ ip: "192.0.2.1" });
+  const second = t.withRequestMetadata({ ip: "192.0.2.2" });
+  const invalid = { jpeg: new ArrayBuffer(1) };
+  reply(toy);
+  expect(await first.action(api.vision.checkToy, { jpeg })).toMatchObject({ ok: true });
+  reply({ ...toy, hasPerson: true });
+  expect(await first.action(api.vision.checkToy, { jpeg })).toMatchObject({ ok: false });
+  for (let i = 0; i < 2; i++) {
+    await expect(first.action(api.vision.checkToy, invalid)).rejects.toThrow(/JPEG/);
+  }
+  await expect(first.action(api.vision.checkToy, invalid)).rejects.toThrow(/Too many requests/);
+  await expect(first.action(api.vision.checkToy, { jpeg: original })).rejects.toThrow(/Too many requests/);
+  expect(request).toHaveBeenCalledTimes(2);
+  expect(await t.run(ctx => ctx.db.query("checkedToys").collect())).toHaveLength(1);
+
+  await expect(second.action(api.vision.checkToy, invalid)).rejects.toThrow(/JPEG/);
+  vi.setSystemTime(Date.now() + 60_000);
+  reply(toy);
+  expect(await first.action(api.vision.checkToy, { jpeg })).toMatchObject({ ok: true });
+});
 
 it("strips metadata before Groq, flags bad mouth numbers and binds the edited mouth to the approved photo", async () => {
   const t = convexTest(schema, modules);
@@ -208,7 +231,7 @@ it("plays the actual recordings with Groq disabled and reserves no AI slots", as
 });
 
 it("keeps toy approval, proof storage and verdict authority internal", async () => {
-  for (const fn of [stageToy, startProof, applyVerdict]) {
+  for (const fn of [reserveToyUpload, stageToy, startProof, applyVerdict]) {
     expect(fn.isInternal).toBe(true);
     expect(fn).not.toHaveProperty("isPublic", true);
   }
@@ -232,7 +255,7 @@ it("does not spend a try, keep a file or display a note if the check times out w
   expect(JSON.stringify(await events())).not.toContain(observation.note);
 });
 
-it("does not spend a slot or issue a ticket if a structurally valid JPEG cannot be decoded", async () => {
+it("counts an undecodable JPEG as an upload without spending a Groq slot or issuing a ticket", async () => {
   const t = convexTest(schema, modules);
   const damaged = new Uint8Array(original.slice(0));
   const sof = damaged.findIndex((b, i) => b === 255 && damaged[i + 1] === 192);
@@ -241,7 +264,9 @@ it("does not spend a slot or issue a ticket if a structurally valid JPEG cannot 
   damaged[sof + 12] = 99;
   expect(validatePhoto(damaged.buffer).width).toBe(1280);
   expect(await t.action(api.vision.checkToy, { jpeg: damaged.buffer })).toEqual({ ok: false, message: lostGlasses });
-  expect(await t.run(ctx => ctx.db.query("usage").collect())).toEqual([]);
+  expect(await t.run(ctx => ctx.db.query("usage").collect())).toMatchObject([
+    { key: expect.stringMatching(/^minute:upload:/), count: 1 },
+  ]);
   expect(await t.run(ctx => ctx.db.query("checkedToys").collect())).toEqual([]);
   expect(request).not.toHaveBeenCalled();
 });

@@ -131,21 +131,15 @@ it("enforces real-case duration bounds and rejects invalid text or uploads befor
   }
 });
 
-it.each([
-  { operation: "case creation", toy: sample.toy, limit: 10 },
-  { operation: "photo upload", toy: upload, limit: 4 },
-])("limits anonymous $operation per address and resets the window", async ({ toy, limit }) => {
+it("limits anonymous case creation per address and resets the window", async () => {
   const t = setup();
   const first = t.withRequestMetadata({ ip: "192.0.2.1" });
   const second = t.withRequestMetadata({ ip: "192.0.2.2" });
-  const run = (client: typeof first) => "jpeg" in toy
-    ? client.mutation(internal.cases.stageToy, { jpeg: toy.jpeg })
-    : client.mutation(cases.create, { ...sample, toy });
-  for (let i = 0; i < limit; i++) await run(first);
-  await expect(run(first)).rejects.toThrow();
-  await expect(run(second)).resolves.toBeTruthy();
+  for (let i = 0; i < 10; i++) await first.mutation(cases.create, sample);
+  await expect(first.mutation(cases.create, sample)).rejects.toThrow(/Too many requests/);
+  await expect(second.mutation(cases.create, sample)).resolves.toBeTruthy();
   vi.setSystemTime(Date.now() + 60_000);
-  await expect(run(first)).resolves.toBeTruthy();
+  await expect(first.mutation(cases.create, sample)).resolves.toBeTruthy();
 });
 
 it("never accepts an unchecked JPEG, storage ID or invented approval through public creation", async () => {

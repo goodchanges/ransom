@@ -1,5 +1,7 @@
 import { asleep } from "./lines";
 
+export const TELEGRAM_BOT_USERNAME = "vitinisin_bot";
+
 export const telegramAsleep = "The gang is asleep. Try again tomorrow, or reply DEMO to play with Mr. Buttons.";
 
 // Keep the shared event intact for the website. A player with a case can

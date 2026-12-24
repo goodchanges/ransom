@@ -1,7 +1,19 @@
 import { afterEach, expect, it, vi } from "vitest";
+import { sampleProofs, verdictLine } from "../src/samples";
 import { lostGlasses, tapeScene } from "../convex/lib/lines";
 import { casePath, credentials, forget, lastCase, messageFor, nextTape, papersPath, proofFeedback, remember, tapeNumber, timeLeft,
   type TapeEvent } from "../src/site";
+
+it("keeps recorded observations in history while the short verdict delivers the line", () => {
+  for (const { report } of Object.values(sampleProofs)) {
+    const text = report.note + " The spoon checks out.";
+    const event = { text, recorded: true };
+    expect(verdictLine(event)).toBe("The spoon checks out.");
+    expect(event.text).toBe(text);
+    expect(verdictLine({ text, recorded: false })).toBe(text);
+  }
+  expect(verdictLine({ text: "I see a spoon.", recorded: true })).toBe("I see a spoon.");
+});
 
 const tapes: TapeEvent[] = ([1, 2, 3] as const).map(number => ({
   sequence: number * 2, at: number * 1000, kind: `tape${number}`, scene: [...tapeScene(0, number)],

@@ -150,6 +150,7 @@ type CheckedToy = (Toy & { ticket: string }) | Failed;
 export const checkToy = action({
   args: { jpeg: v.bytes() },
   handler: async (ctx, args): Promise<CheckedToy> => {
+    await ctx.runMutation(internal.usage.reserveToyUpload, {});
     const photo = validatePhoto(args.jpeg);
     const result = await inspectToy(ctx, photo);
     if (!result.ok) return result;

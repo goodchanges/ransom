@@ -4,6 +4,7 @@ import { api } from "../convex/_generated/api";
 import { tapeScene } from "../convex/lib/lines";
 import { TapePlayer } from "./components/TapePlayer";
 import { Icon, Logo, TapeLabel, Underline } from "./Art";
+import { verdictLine } from "./samples";
 import { Notice } from "./Notice";
 import { isTape, messageFor, papersPath, type CaseData, type CaseEvent, type Credentials } from "./site";
 
@@ -66,7 +67,7 @@ export function Freed({ data, events, owner, connected }: {
         : <>{data.toyName} is <span>free.<Underline /></span></>}</h1>
       {last && !isTape(last) && <blockquote>
         <b>The Boss</b>{last.recorded && <small>Recorded verdict</small>}
-        <p>{last.text}</p>
+        <p>{verdictLine(last)}</p>
       </blockquote>}
       {error && <p className="notice" role="alert">{error}</p>}
       <div className="actions">

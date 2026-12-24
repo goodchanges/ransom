@@ -62,10 +62,7 @@ export async function stageApproved(ctx: MutationCtx, jpeg: ArrayBuffer) {
 
 export const stageToy = internalMutation({
   args: { jpeg: v.bytes() },
-  handler: async (ctx, { jpeg }): Promise<string> => {
-    await throttle(ctx, "upload");
-    return stageApproved(ctx, jpeg);
-  },
+  handler: (ctx, { jpeg }): Promise<string> => stageApproved(ctx, jpeg),
 });
 
 function checkedToy(ctx: MutationCtx, hash: string) {
@@ -167,6 +164,7 @@ export const get = query({
       missedTapes: s.status === "freed"
         ? ([1, 2, 3] as const).filter(n => !delivered.some(tape => tape.number === n)) : [],
       toyName: s.toyName, chore: s.chore, proofObject: s.proofObject, demo: row.demo,
+      ...(row.channelId ? { proofInChat: true } : {}),
       status: s.status, release: s.release, tries: s.tries, startAt: s.startAt, deadlineAt: s.deadlineAt,
       onBoard: row.onBoard, canReleaseOnHonour: canReleaseOnHonour(s),
       proofExpiresAt: s.pendingProof ? proofExpiresAt(s.pendingProof.submittedAt) : null,

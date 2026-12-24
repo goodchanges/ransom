@@ -4,7 +4,8 @@ import { api } from "../convex/_generated/api";
 import { encodePhoto, proofPrivacy } from "./upload";
 import { lostGlasses } from "../convex/lib/lines";
 import { loyaltyAt } from "../convex/lib/story";
-import { deskChoices as proofs, sampleProofs, supportsSampleProof } from "./samples";
+import { deskChoices as proofs, supportsSampleProof, verdictLine } from "./samples";
+import { TELEGRAM_BOT_USERNAME } from "../convex/lib/telegramLines";
 import { Icon, Logo, TapeLabel } from "./Art";
 import { TapePlayer } from "./components/TapePlayer";
 import { Freed, Membership } from "./Endings";
@@ -64,7 +65,13 @@ function showChat() {
 
 type Sample = typeof proofs[number][0];
 
-function Proof({ data, disabled, send, skip }: {
+declare const __DESK_PREVIEWS__: Record<Sample, string>;
+const labels: Record<Sample, string> = {
+  "proof-messy": "Messy desk", "proof-no-spoon": "Tidy, no spoon", "proof-clean": "Tidy + spoon",
+};
+
+function Proof({ data, disabled, send, skip, playing }: {
+  playing?: number;
   skip?: () => void;
   data: CaseData; disabled: boolean; send: (sample: Sample | "honour" | File) => void;
 }) {
@@ -74,16 +81,16 @@ function Proof({ data, disabled, send, skip }: {
     <div className="proof-title">
       <div>
         <h2>{data.status === "joined" ? "Win your toy back" : "Send proof"}</h2>
-        {recorded && <small>Recorded sample verdicts</small>}
+        {recorded && <small>Pick a photo · Recorded verdicts</small>}
       </div>
       {skip && <button className="text-action skip" disabled={disabled} onClick={skip}>
-        Ignore them <svg viewBox="0 0 22 16" width="19" aria-hidden="true"><path d="M1 1v14l10-7V1l10 7-10 7V8Z" /></svg>
+        {playing === 3 ? "Let them join" : `Skip to tape ${(playing ?? 0) + 1}`} <svg viewBox="0 0 22 16" width="19" aria-hidden="true"><path d="M1 1v14l10-7V1l10 7-10 7V8Z" /></svg>
       </button>}
     </div>
     {recorded && <div className="photo-strip">{proofs.map(([id, file, description]) =>
-      <button key={id} disabled={disabled} onClick={() => send(id)} aria-label={`Send proof: ${file}. ${description}. Recorded verdict.`}>
-        <img src={sampleProofs[id].photo} alt="" />
-        <span>{file}<Icon name="arrow" /></span>
+      <button key={id} disabled={disabled} onClick={() => send(id)} title={file} aria-label={`Send proof: ${file}. ${description}. Recorded verdict.`}>
+        <img src={__DESK_PREVIEWS__[id]} alt="" />
+        <span>{labels[id]}<Icon name="arrow" /></span>
       </button>)}</div>}
     {(!recorded || data.frameWidth === undefined) && <div className="real-proof">
       <p id="proof-privacy">{proofPrivacy}</p>
@@ -256,7 +263,7 @@ function LiveCase({ data, events, owner, connected }: {
           aria-controls="case-chat" onClick={showChat}>
           <span>
             <b>{latest.speaker === "Kevin" ? "Kevin" : "The Boss"}{latest === feedback && ` · ${heading}${latest.recorded ? " · Recorded" : ""}`}</b>
-            {latest.text}
+            {verdictLine(latest)}
           </span>
           <Icon name="chat" />
         </button>}
@@ -267,15 +274,20 @@ function LiveCase({ data, events, owner, connected }: {
         {error === lostGlasses ? <p className="checking" role="status">{error} No try used.</p>
           : error && <p className="notice" role="alert">{error}</p>}
         {owner ? <Proof data={data} disabled={!connected || pending || skipping} send={sample => void send(sample)}
-          skip={canSkip ? () => void skip() : undefined} />
-          : <p className="watching">You’re watching live. Only the owner can send proof.</p>}
+          playing={tape && tapeNumber(tape)} skip={canSkip ? () => void skip() : undefined} />
+          : data.proofInChat ? <div className="watching chat-return">
+            <strong>Playing in Telegram?</strong>
+            <p>{data.demo ? "Reply 1, 2 or 3 in the chat to send a sample photo." :
+              `Send your proof photo with a ${data.proofObject} in the chat.`}</p>
+            <a className="text-action" href={`https://t.me/${TELEGRAM_BOT_USERNAME}`}>Back to Telegram <Icon name="arrow" /></a>
+          </div> : <p className="watching">You’re watching live. Only the owner can send proof.</p>}
       </div>
       <div className="inbox">
         {feedback && <div className={`verdict${feedback === latest ? " repeated" : ""}${rejected ? " rejected" : ""}`}
           role="status" onMouseEnter={() => setInspecting(true)}
           onMouseLeave={() => setInspecting(false)} onFocus={() => setInspecting(true)} onBlur={() => setInspecting(false)}>
           <b>{heading}{feedback.recorded && " · Recorded verdict"}</b>
-          <p>{feedback.text}</p>
+          <p>{verdictLine(feedback)}</p>
           <button aria-label="Dismiss verdict" className="x" onClick={() => {
             setDismissed(feedback.sequence);
             setInspecting(false);

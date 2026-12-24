@@ -40,9 +40,9 @@ function resize(source: RawImageData<Uint8Array>, frame: ReturnType<typeof layou
   return { width: stride, height: square ? side : height, data };
 }
 
-export function reencodePhoto(source: RawImageData<Uint8Array>, limit: 768 | 1280) {
+export function reencodePhoto(source: RawImageData<Uint8Array>, limit: 256 | 768 | 1280) {
   const pixels = resize(source, layout(source, limit, false), false);
-  for (const quality of [88, 72, 55, 40]) {
+  for (const quality of limit === 256 ? [74] : [88, 72, 55, 40]) {
     const encoded = jpeg.encode(pixels, quality);
     if (encoded.data.length <= 1024 * 1024) return new Uint8Array(encoded.data).buffer;
   }
