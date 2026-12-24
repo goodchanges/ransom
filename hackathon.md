@@ -13,7 +13,7 @@
 - **Auth:** Other
 - **AI models:** qwen/qwen3.8-27b
 - **Started:** 2026-12-23T15:01:35Z
-- **Last updated:** 2026-12-24T06:34:15Z
+- **Last updated:** 2026-12-24T06:48:57Z
 
 ## Partner evidence
 
@@ -128,3 +128,10 @@ Punctuated commands work throughout setup and play. The bot handles conversation
 Simulated games used zero Groq calls for the numbered choices. Tests covered slow uploads, out-of-order jobs, STOP, joining, winning back and 24-hour cleanup. All 350 tests, type checking and the build passed.
 Development was updated. Chrome verified the hosted teddy, Telegram button and case route at 360×740 and 1366×768. Phone tests confirmed tape playback and a recorded release at 66.9 seconds.
 In a separate quiet run Photon sent tape 3, membership and a recorded win-back at 76.217, 89.749 and 101.247 seconds after opening. The phone report agreed. STOP removed the case and the shared Groq counter stayed at three. Live acceptance of fresh Telegram photos remains untested (`docs/photon-findings.md`).
+
+### 2026-12-24 - a7f86a3
+
+A first Telegram DEMO sends the game and privacy notice before the short ransom caption. A stuck Photon send can hold the next message for at most ten seconds. Mocked tests covered first contact, ordering and late jobs (`convex/agent.ts`, `convex/telegramDelivery.ts`).
+The site puts Telegram in the header, includes small desk previews, labels the proof choices and names each skip action. Chat players get a return link. The full recorded observations remain in the case history.
+Chrome exercised the local launch build with a development backend. At 360×740 two rejected samples preceded an on-time release. At 1366×768 all tapes played and the joined toy was won back. Both read-only views passed and the test cases were deleted.
+All 361 tests, type checking and the build passed. A local review covered public functions, dependencies and 31 earlier commits. The heuristic scan found no likely secrets. See `docs/production.md` for scope and limitations.
