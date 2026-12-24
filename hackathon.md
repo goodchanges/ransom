@@ -13,7 +13,7 @@
 - **Auth:** Other
 - **AI models:** qwen/qwen3.8-27b
 - **Started:** 2026-12-23T15:01:35Z
-- **Last updated:** 2026-12-24T07:22:12Z
+- **Last updated:** 2026-12-24T08:03:29Z
 
 ## Partner evidence
 
@@ -145,3 +145,11 @@ Only the production Photon destination was enabled. The phone tester confirmed t
 Restored the three desk filenames and kept their screen-reader descriptions. Chrome verified the live proof buttons at seven widths from 320 to 1366 pixels. At 360 pixels the longest filename wrapped onto two lines without clipping.
 One live check of the bundled teddy exercised the uploaded-toy setup. The skip hint appeared only in the 90-second game. Both tape skips and “Let them join” worked. The test games were ended.
 The homepage now serves Open Graph and Twitter metadata before JavaScript runs. The 1200×630 card uses the actual logo and a frame from tape 2. Requests with Twitter, Facebook and Telegram crawler user agents returned the published JPEG and matching tags. Type checking, all 362 tests and the build passed. Convex static hosting published the frontend update.
+
+### 2026-12-24 - 2208200
+
+Step 9b gave the game a supermarket flyer layout. The offers use the original toy photos, rough polygon cuts and a single local Archivo font. The case shows ten loyalty stamps and a shelf label below the real tape. Membership uses a red club card, release uses a yellow offer and the papers print as a till receipt. The design notes are in `docs/design.md`.
+
+Published the frontend to development only. The hosted bundle, font, headline and 1200×630 link image matched the build. Chrome checks covered 1366×768, 1920×1080, 768×1024 and 360×740, including names of two and 48 characters and a 160-character chore. Both rejections kept the verdict and all three photos in view on the phone and laptop. Keyboard, reduced motion, delayed font load and one-page print checks passed. The Telegram read-only layout used a local fixture.
+
+Three development photo checks covered an uploaded teddy and two desk proofs. The first long chore was rejected. A different 160-character chore matched the photo and won the toy back. No test cases remained. Type checking, all 362 tests and the build passed. Production was left unchanged.
