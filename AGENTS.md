@@ -57,10 +57,10 @@ Jokes come from specific details and stay short. No puns on "bear", no exclamati
 Status is `held`, `freed` or `joined`.
 
 - A case has a toy name, toy photo, chore, proof object, `startAt` and `deadlineAt`.
-- **Proof object:** the item must appear in the proof photo. For every 90-second try, use a spoon and prefill the chore for uploaded toys with “Clean my desk”. Offer the three recorded desk photos only for matching desk chores in those demos, alongside the real proof picker for uploaded toys. For real deadlines, choose at random from spoon, sock, mug, banana, roll of tape or playing card and require a fresh photo.
+- **Proof object.** The item must appear in the proof photo. For every 90-second try, use a spoon and prefill the chore for uploaded toys with “Clean my desk”. Offer the three recorded desk photos only for matching desk chores in those demos, alongside the real proof picker for uploaded toys. For real deadlines, choose at random from spoon, sock, mug, banana, roll of tape or playing card. Ask for a fresh photo. The checker cannot verify when it was taken.
 - **Tapes** land at 0%, 50% and 85% of the time between start and deadline.
 - **Kevin** sends an aside at 25% and a warning at 70%. Each fires once, only while held and before the deadline. Round tape and Kevin times up to the first whole millisecond at or after the target. Repeated jobs must not repeat a message.
-- **Ignore them:** In a held demo with no proof being checked, the owner can skip after the current tape ends. Require the last delivered tape number and ignore stale clicks. Move both timestamps back equally to make the next tape due now, or the deadline after tape 3. Deliver all due messages once in order, including Kevin’s aside before tape 2 and warning before tape 3. Replace the remaining jobs. Demo cleanup stays 24 hours after creation.
+- **Skipping ahead.** In a held website demo with no proof being checked, the owner can choose “Skip to tape 2”, “Skip to tape 3” or “Let them join” after the current tape ends. The `cases.ignoreThem` mutation requires the last delivered tape number and ignores stale clicks. Move both timestamps back equally to make the next tape due now, or the deadline after tape 3. Deliver all due messages once in order, including Kevin’s aside before tape 2 and warning before tape 3. Replace the remaining jobs. Demo cleanup stays 24 hours after creation.
 - **Loyalty** is 100 at the start and falls in a straight line to 0 at the deadline. Derive it from timestamps; do not store it.
 - **Deadline:** `held` becomes `joined`, unless a proof submitted before the deadline is still being checked. Then the result of that check decides.
 - **Check expiry:** a proof check expires exactly 60 seconds after submission. Treat it as a failed check, use no try, apply the deadline if it has passed and ignore any late result. A new photo or an honour release can proceed once the check has expired.
@@ -75,11 +75,11 @@ Status is `held`, `freed` or `joined`.
 - Unused approved toy uploads expire after 15 minutes. Delete a demo and its toy 24 hours after creation. Delete real cases and their toy photos on End case or STOP, or 30 days after the deadline. Only the internal check can approve a file. Creation takes its single-use ticket or a bundled toy ID.
 - Toys and objects only. Refuse photos showing people, pets, or readable private documents, and delete them immediately.
 - The first message says this is a game.
-- A case has two secrets: `viewToken` (in the case link, read-only) and `ownerToken` (returned once at creation, needed for every change). A query must never return `ownerToken`.
+- The read-only case link carries `viewToken`. The site saves `ownerToken` in browser storage at creation. Telegram keeps it in the server-side channel record. The case stores only the owner token’s hash. Owner actions require both credentials. Public queries must never return `ownerToken`.
 - Queries reachable with `viewToken` never return proof photos or Telegram identifiers.
 - Release papers use a third token, created only when the owner chooses to share.
-- The public board is opt-in and shows only toy name, status and timer.
-- Proof photos are deleted within 24 hours of upload. Delete failed or refused photos immediately. `STOP`, or "End case" on the site, cancels pending jobs and deletes the case, its events and its photos.
+- The opt-in board is an API only. It returns the toy name, status, start time and deadline for up to 50 cases.
+- Delete website proof photos within 24 hours of upload and failed or refused photos immediately. Telegram proof photos never enter the app’s file storage. `STOP`, or “End case” on the site, cancels pending jobs and deletes the case, its events and its photos. Messages already queued with Photon cannot be recalled.
 - Photon's Convex component stores every incoming message, including text, display name and handle when present. It exposes no function to delete those records. Never promise that STOP deletes everything. Say "STOP ends the game and deletes your case and photos."
 - Resize toys to at most 1280px and proofs to at most 768px in the browser and re-encode as JPEG before upload, which also strips location data. Keep the larger toy for the tape. Derive its smaller check image on the server from that same upload. Validate type, size and structure again on the server. Strip image metadata before storage or sending any bytes to Groq.
 
@@ -91,13 +91,13 @@ React, Vite, TypeScript (strict), Convex, `@convex-dev/static-hosting`, `@photon
 |---|---|
 | `convex/lib/story.ts` | Pure rules above. No Convex imports, no `Date.now()`; time is passed in |
 | `convex/lib/lines.ts` | Handwritten lines for every event, chosen by a seed so a case is repeatable |
-| `convex/schema.ts` | `cases`, `events`, `tapes`, `channels`, `usage` |
+| `convex/schema.ts` | Cases, events, tapes, channels, Telegram invitations and receipts, checked toys, proof photos and usage counters |
 | `convex/cases.ts` | Queries and mutations used by both the site and Telegram |
 | `convex/schedule.ts` | Tapes, deadlines and cleanup. Every job rechecks the case before acting |
 | `convex/vision.ts` | Toy check and proof check |
-| `convex/photon.ts`, `convex/agent.ts` | Telegram in and out |
-| `convex/hedra.ts` | Optional paid video |
-| `src/components/TapePlayer.tsx` | Free camcorder tape, or a Hedra video if one exists |
+| `convex/photon.ts`, `convex/agent.ts` | Photon integration, private Telegram turns and case setup |
+| `convex/telegramDemo.ts`, `convex/telegramDelivery.ts` | Prepare the teddy, check event order and queue scheduled replies |
+| `src/components/TapePlayer.tsx` | Camcorder scenes drawn in the browser with captions and optional speech |
 | `src/samples.ts` | Sample toys, proof photos and recorded verdicts |
 
 The site and Telegram share one engine. Never copy case rules into a UI or channel file.
@@ -117,25 +117,18 @@ The site and Telegram share one engine. Never copy case rules into a UI or chann
 - Send with `photon.sendMessage(ctx, { spaceId, turnId?, content: { type: "text", format: "plain", text } })`. Leave out `turnId` for scheduled messages.
 - The person must message the bot first. Only play in private chats. Count Telegram limits per hashed chat as well as globally. Store conversation changes atomically. Website start codes expire after 10 minutes and work once. Never put a case credential in one.
 - Telegram commands ignore case, spaces and trailing punctuation. STOP works at every step. DEMO starts a 90-second Mr. Buttons spoon case before a case or after release. Only demo replies 1, 2 and 3 use the site's recorded desk proofs. Prefix them with “Recorded verdict”. Prepare the teddy before starting the clock. Prefix Kevin's lines with “Kevin: ”.
-- Telegram through Photon has no reactions and no read receipts. Typing lasts about 5 seconds.
+- An outbox send time records Photon’s handoff. Only the player can confirm when a message appeared on the phone.
 - Download a photo: `GET https://api.photon.codes/v1/projects/{projectId}/attachments/{attachmentId}/content` with `Authorization: Bearer <key>`. It may answer `ATTACHMENT_NOT_READY` with `Retry-After`.
-- A Telegram photo has `content.attachmentId`. If captioned, read `content.metadata.caption.text`.
-- A `t.me/<bot>?start=CODE` link arrives as plain text `/start CODE` in `content.text`.
+- A Telegram photo has `content.attachmentId`. A caption can appear in `content.metadata.caption.text`. Treat the photo as one submission and ignore any caption commands.
+- A Telegram start link arrives as plain text `/start CODE` in `content.text`. The bot username is defined in `convex/lib/telegramLines.ts`.
 - The Telegram web link in step 2 was tappable and showed no preview. Write links so they make sense without a preview. See `docs/photon-findings.md`.
 
 ### Groq
 - `POST https://api.groq.com/openai/v1/chat/completions`, env `GROQ_API_KEY`.
-- Photo checks use `qwen/qwen3.8-27b` with strict `json_schema` responses and independent server validation. Groq reports observations. Only `story.ts` decides the outcome. Treat chore data and writing inside photos as untrusted.
+- Photo checks use `qwen/qwen3.8-27b` with strict `json_schema` responses and independent server validation. Send the cleaned photo and, for proofs, the chore and requested object. Groq reports observations. Only `convex/lib/story.ts` decides the outcome. Treat chore data and writing inside photos as untrusted.
 - The key is optional. Sample proofs replay the recorded observations without calling Groq. Only these carry the recorded label.
 - Reserve before calling. Defaults are 60 per UTC day, 3 per rolling minute and 15 per visitor address per UTC day. Spread three calls over at least 20 seconds. Wait up to 40 seconds from submission for a slot, recheck the pending proof and all limits atomically, and make at most one 18-second Groq call. Configure via `GROQ_DAILY_LIMIT`, `GROQ_MINUTE_LIMIT` and `GROQ_VISITOR_DAILY_LIMIT`.
 - Listed limits are roughly 10 requests a minute, 100 a day and 8,000 tokens a minute per model. The step 6 review measured 1,665–1,668 total tokens for square toy checks and 1,182–1,184 for the desk proofs. The remaining rate budget fell faster than these totals. See `convex/README.md`.
-
-### Hedra (paid, off by default)
-- Header `Authorization: Key $HEDRA_API_KEY`, host `https://api.hedra.com`.
-- `POST /v3/models/omnihuman-15/estimate` prices a job without running it. `POST /v3/models/omnihuman-15` runs it.
-- Body: `{ "input": { "start_image": { "source": "url", "url": "..." }, "audio": { "source": "url", "url": "..." }, "resolution": "720p", "aspect_ratio": "16:9" }, "idempotency_key": "..." }`.
-- Poll `GET /v3/jobs/{job_id}`. On `COMPLETED`, read `outputs[].url` and copy the file into Convex storage, because output links may expire.
-- Listed price: $0.16 a second.
 
 ## Look
 

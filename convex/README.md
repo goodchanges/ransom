@@ -1,9 +1,10 @@
 # Ransom development
 
-Run `npm ci` from the project root. On a new checkout, use `npx convex dev`
-to select the development project and generate local types. Keep that process
-running for backend changes. In another PowerShell window, run `npm run dev`
-for Vite.
+Run `npm ci` from the project root. Use `npx convex dev` to select your
+development project and generate local types. On a new deployment, configure
+the three required Photon settings [below](#telegram-game) before expecting
+the backend to sync. Keep `npx convex dev` running for backend changes.
+In another PowerShell window, run `npm run dev` for Vite.
 
 Use `npm run typecheck`, `npm test` and `npm run build` from the root.
 
@@ -30,9 +31,11 @@ Use `npm run typecheck`, `npm test` and `npm run build` from the root.
 
 ## Stored cases
 
-`cases.create` is an anonymous Convex mutation. Use a unique pair of returned
-credentials for each case. Only the creator gets the owner credential, and
-only its hash is stored. Never include it in a read-only link or a log.
+`cases.create` is an anonymous Convex mutation. It returns a new pair of
+credentials for each case. The case row holds the owner credential’s hash.
+The website saves the credential in the creator’s browser. For Telegram,
+the bot keeps it in a private channel row. Never include the owner credential
+in a read-only link or a log.
 
 ```ts
 const { viewToken, ownerToken } = await client.mutation(api.cases.create, {
@@ -61,14 +64,16 @@ Set `demo: true` for 90 seconds with a spoon. Uploaded toys start with
 “Clean my desk” in the editable chore field. Real cases draw a random
 proof item. For a real case use `demo: false` and
 `durationMs` from 900000 to 604800000 inclusive. Names are limited to 48
-characters and chores to 160. The board is off by default. Pass
-`onBoard: true` to opt in. Creation, uploads and proof submissions allow
+characters and chores to 160. The board is API-only and off by default.
+Pass `onBoard: true` to opt in. Creation, uploads and proof submissions allow
 10, 4 and 12 requests respectively per UTC minute per caller address.
 Missing addresses share one allowance. Temporary counters use a digest
 of the address and expire at the minute boundary.
 
 | Public function | Access and result |
 |---|---|
+| `agent.startLink` | Anonymous. Shares the case creation limit and returns a single-use Telegram invitation valid for ten minutes. |
+| `clock.now` | Anonymous. Returns the current server time in milliseconds for the case clock. |
 | `vision.checkToy` | Anonymous, validated JPEG and reserved allowance. Returns a one-use approval with the proposed name and mouth, or a refusal. |
 | `vision.checkProof` | Both credentials, validated JPEG and reserved allowance. The server reads the chore and object from the case. |
 | `cases.create` | Validated inputs and request limits. Returns the credentials once. |
@@ -91,14 +96,16 @@ still works. The three proof IDs `proof-messy`, `proof-no-spoon` and `proof-clea
 replay reports in `src/samples.ts` for a clean desk and a spoon. Only those
 events are marked as recorded.
 
-`vision.ts` sends one cleaned JPEG to Groq per check. Only toys and objects
-are allowed. People, pets, readable private documents and attempts to direct
-the checker are refused. The server treats the task as untrusted data and
+`vision.ts` sends one cleaned JPEG to Groq per check. Proof checks also send
+the chore and requested object. Only toys and objects are allowed. People,
+pets, readable private documents and attempts to direct the checker lead to
+refusal when detected. The server treats the task as untrusted data and
 validates [strict JSON output](https://console.groq.com/docs/structured-outputs)
 again. It uses a safety flag for visible commands and blocks explicit control
 phrases. These safeguards depend on the model recognizing the image content.
-A missed detection is possible. The model supplies observations, never the
-game outcome. Only `lib/story.ts` decides. A timeout, malformed response or
+A missed detection is possible. The checker cannot establish when a photo
+was taken. The model supplies observations. Only `lib/story.ts` decides the
+outcome. A timeout, malformed response or
 exhausted allowance costs no try. Groq requests time out after 18 seconds.
 The case also expires lost checks at 60 seconds. A request can wait up to
 40 seconds from submission for a slot. The third of three quick reservations
@@ -120,14 +127,16 @@ settings turn off external checks. The daily limits reset at midnight UTC.
 |---|---:|---:|
 | `GROQ_DAILY_LIMIT` | 60 | 99 |
 | `GROQ_MINUTE_LIMIT` | 3 | 3 per rolling 60 seconds |
-| `GROQ_VISITOR_DAILY_LIMIT` | 15 | 99, also limited by the global allowance |
+| `GROQ_VISITOR_DAILY_LIMIT` | 15 | 99 as a setting. Effective cap is at most the daily allowance minus one, or one if that allowance is one. |
 
 The visitor counter uses a daily hash of the address from Convex request
 metadata and expires at midnight UTC. Shared networks share a budget, as
 do web requests without an address. Telegram uses a hash of the chat instead.
-A shared Telegram cap of 60 submissions per minute covers creation and
-uploads. A proof counts once under the four uploads per chat per minute.
-A denied check spends no additional Groq slots.
+A shared Telegram cap of 60 submissions per minute covers case creation,
+photo uploads and recorded replies. A fresh proof counts once under the
+four uploads per chat per minute. A numbered demo reply counts once under
+the 12 recorded proofs per chat per minute. A denied reservation spends no
+Groq slots.
 
 Before another limited call, an internal caller reserves one slot with
 `internal.usage.reserveDaily` using a stable `service` name and `limit`.
@@ -136,13 +145,14 @@ midnight UTC.
 
 ## Telegram game
 
-Use the [phone test](../docs/telegram-test.md) on development. The site
-creates a random invitation on demand. Only its hash is stored. It opens
-a new conversation once within ten minutes and grants no case access.
+Use the [phone test](../docs/telegram-test.md) with the bot connected to
+the deployment under test. The site creates a random invitation on demand.
+The invitation table holds its hash. It works once within ten minutes and
+grants no case access. Photon stores the incoming start message separately.
 A private /start also works. HELP and STATUS return the current step.
 Commands ignore case, spaces and trailing punctuation. STOP works even
 while the bot is preparing a picture or checking proof. YES, OK, yeah,
-yep, okay and sure accept a name. No asks for a new name. NEW replaces
+yep, okay and sure accept a name. Replying NO prompts for a new name. NEW replaces
 a finished case. STOP ends the game and deletes the case and photos,
 including unfinished toy setup. Photon retains separate message records.
 
@@ -153,11 +163,12 @@ the same recorded desk proof choices as the site. The response starts
 with “Recorded verdict”. Neither DEMO nor these replies spends a Groq
 slot. Real photos still take the normal check path.
 
-The bot prepares a single bundled teddy attachment before starting the
-clock. A 15-second fallback starts a playable text game if preparation
-stalls. STOP invalidates unfinished preparation. Demo reminders reuse the
-attachment. Before sending, the bot checks for earlier story events and
-waits while the previous Photon outbox entry is pending or sending.
+When DEMO starts a fresh chat, the bot queues the game, privacy and STOP
+notice before the opening. It prepares one bundled teddy attachment before
+starting the clock. A 15-second fallback starts a playable text game if
+preparation stalls. STOP invalidates unfinished preparation. Demo reminders
+reuse the attachment. The bot waits up to ten seconds for earlier story
+events or a pending Photon send. Retries share the original time budget.
 Kevin’s lines carry his name. The Boss writes without a label.
 
 Each incoming message claims a receipt and changes the chat in a single
@@ -178,12 +189,12 @@ smaller toy check image from that same JPEG. PNG decoding uses pngjs.
 
 Relative durations like “half an hour”, “an hour” and “2 days” need no
 time zone. Days here are 24-hour periods. “By 6pm” uses local time.
-Tonight ends
-at the next local midnight and tomorrow at the following one. A bare
-clock time means its next occurrence. A time that falls in a daylight
+Tonight ends at the next local midnight and tomorrow at the following one.
+A bare clock time means its next occurrence. A time that falls in a daylight
 saving gap or overlap prompts for a different time. Named zones such
 as America/New_York and UTC offsets are supported. IST means India.
 The same 15-minute to 7-day bounds apply on the web and in Telegram.
+The web form offers 1 hour, Tonight and Tomorrow for real cases.
 
 The shared scheduler queues Telegram events only for linked cases.
 The opening covers tape 1. Tapes 2 and 3, membership and release also
@@ -193,29 +204,40 @@ rechecks the case and channel, consumes the event's send permission and
 writes to Photon's outbox atomically. Photon controls delivery and
 retries after that point. An already queued message cannot be recalled.
 
-For development set PHOTON_PROJECT_ID, PHOTON_API_KEY and
-PHOTON_WEBHOOK_SECRET via `npx convex env set NAME`. Register the
-message.received event for API version 2026-07-01 at the development
-Convex site path `/photon/webhook`. The hook precedes static hosting.
-Run `npx convex dev --once` and `npx @convex-dev/static-hosting upload --build`
-to serve the development UI and case links from the same site.
+For an independent deployment, use your own Photon project and Telegram bot.
+Set `TELEGRAM_BOT_USERNAME` in [lib/telegramLines.ts](lib/telegramLines.ts)
+to that bot’s username without the leading @. Register `message.received`
+for API version `2026-07-01` at your development Convex site’s
+`/photon/webhook` path. Enable only one destination per bot. The hook
+precedes static hosting. Enter each value at the CLI prompt.
+
+```powershell
+npx convex env set PHOTON_PROJECT_ID
+npx convex env set PHOTON_API_KEY
+npx convex env set PHOTON_WEBHOOK_SECRET
+```
+
+After the backend has synced, `npx @convex-dev/static-hosting upload --build`
+publishes the development UI and bundled teddy on the same site as the
+case links. The [production notes](../docs/production.md) cover the original
+cutover.
 
 ## Sample images
 
 The six JPEGs in `public/samples/` are AI-generated toys and desk scenes.
-Each is 1280 × 720 with the original watermark visible. The source PNGs are
-kept locally in the ignored `sample-originals/` directory outside `public/`.
+Each is 1280 × 720. The build derives the three smaller desk previews from
+the bundled JPEGs in [vite.config.ts](../vite.config.ts).
 
 ## Original step 6 check on 23 December 2026 UTC
 
-Only the AI-generated samples above went through the live model.
-**Real phone photos have not been tested.** People, pets, private
+Only the AI-generated samples above went through the live model in this run.
+This test used no real phone photos. People, pets, private
 documents and prompt injection were tested with mocked responses.
 
 All three toy checks passed. The mouth suggestions were inaccurate on all
 three, so use the marker to correct them. The home page samples retain their
 hand-placed mouths. In Chrome at 360 × 740 the uploaded teddy played all three
-tapes in 26.4 seconds using Ignore them. A real proof upload for that case
+tapes in 26.4 seconds using the original skip button. A proof upload for that case
 showed the requested mug on a messy desk and was rejected.
 
 The initial JSON mode produced two unusable checks, including string safety

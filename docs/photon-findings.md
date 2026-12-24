@@ -6,14 +6,14 @@ webhook API version `2026-07-01`. The tester reported the visible replies.
 Read-only checks of the component's inbound and outbox rows confirmed the
 test markers, types, send status and timing without printing private values.
 
-## Live results
+## Initial echo experiment
 
 | Test | Observation |
 | --- | --- |
 | Text | A plain-text `ping` produced the game notice and the echoed word. |
 | Photo | A single attachment downloaded as `image/jpeg`, 132,223 bytes. |
 | Photo with caption | A single attachment downloaded as `image/jpeg`, 148,947 bytes. The caption matched the test phrase at `content.metadata.caption.text`, with format `plain`. |
-| Start link | Opening `https://t.me/<bot>?start=TEST123` produced plain text `/start TEST123` in `content.text`. Two matching inputs were recorded. Both were echoed with the code intact. |
+| Start link | A test invitation produced plain text `/start` followed by the test code in `content.text`. Two matching inputs were recorded. Both were echoed with the code intact. |
 | Scheduled message | The outbox marked one follow-up sent without a turn ID. The tester received it between the photo replies. |
 | Web link | The follow-up contained `https://buildbreak.sh` on its own line in plain text. The tester could tap it and saw no preview in this chat. |
 
@@ -82,16 +82,17 @@ message is covered separately by a synthetic test.
 ## Notes against AGENTS.md
 
 - The tested route, event, webhook version, attachment endpoint and scheduled
-  sends matched the project notes. The two open questions were resolved for
-  this chat. Use the attachment's nested caption and parse the start code
-  from plain command text. The bot username lives in `convex/photon.ts`.
-- In addition to bearer authentication, the experiment sends
+  sends matched the project notes. The current game parses invitation codes
+  from plain text and ignores commands inside photo captions. The bot
+  username lives in `convex/lib/telegramLines.ts`.
+- In addition to bearer authentication, the experiment sent
   `Photon-Version: 2026-07-01` on downloads. Both real photos succeeded on
   the first attempt. Only local tests exercised the [not-ready response](https://photon.codes/docs/beta/api-reference/attachments/download-attachment),
   the numeric `Retry-After` delay and the three-attempt limit.
 - Both files were stored, read back and deleted. A check of Convex file
-  storage found zero files left from the test window. The experiment checks
-  image type, signature and size, but does no visual safety screening.
+  storage found zero files left from the test window. The original experiment
+  checked image type, signature and size. The game now re-encodes incoming
+  photos and sends them to Groq for visual checks.
 - The temporary structure logger was removed and the development deployment
   updated. The [Photon component](https://photon.codes/docs/beta/integrations/convex)
   retains message records separately and stores send credentials in its
@@ -151,15 +152,15 @@ The bot now quotes the proposed name and asks again when a reply starts
 with a standalone YES or OK followed by more text. Tests cover the
 reported sentence, mixed case, punctuation, newlines, Yesenia and Okapi.
 
-**Still unverified on a phone** are tape 1 playback and receipt times for
-Kevin and tape 2. No fresh camera photo or photo-based release was tested
-live on Telegram. The successful release was via HONOUR. Automated tests
-cover acceptance, tape 3, late win-back and the revised name prompt.
+This run lacked confirmation of tape 1 playback and phone receipt times for
+Kevin and tape 2. Later demo runs confirmed playback. The release here was
+via HONOUR. Automated tests cover photo acceptance, tape 3, late win-back
+and the revised name prompt.
 
 ## Step 7 review follow-up
 
 The [three-minute phone test](telegram-test.md) uses the site's bundled
-Mr. Buttons and recorded desk choices. Telegram uploads the fixed teddy
+Mr. Buttons and recorded desk choices. A Convex action uploads the fixed teddy
 JPEG to Photon once per demo before the story clock starts. The same
 attachment ID is used for the opening, tapes, membership and release.
 No sample reply downloads a proof or reserves a Groq check. Sending an
@@ -167,9 +168,10 @@ actual photo still uses Groq.
 
 Scheduled messages have no turn ID. The bot checks earlier event sequences
 and the previous Photon outbox status before enqueueing the next demo
-message. It rechecks the current chat, case and ending on every retry.
-These guards control handoff to Photon. Network and device lag can still
-affect when someone sees a message.
+message. The current game stops waiting after ten seconds and skips stale
+events if a newer message has overtaken them. It rechecks the chat, case
+and ending on every retry. These guards control handoff to Photon. Network
+and device lag can still affect when someone sees a message.
 
 With simulated time, a nine-second upload left all 90 seconds available.
 An out-of-order tape job waited for Kevin’s earlier event and a delayed
