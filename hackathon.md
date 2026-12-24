@@ -13,7 +13,7 @@
 - **Auth:** Other
 - **AI models:** qwen/qwen3.8-27b
 - **Started:** 2026-12-23T15:01:35Z
-- **Last updated:** 2026-12-24T08:10:46Z
+- **Last updated:** 2026-12-24T08:24:02Z
 
 ## Partner evidence
 
@@ -161,3 +161,9 @@ Published the approved Step 9b frontend to production with `npx @convex-dev/stat
 Chrome at 1366×768 and 360×740 loaded the live home page and connected only to the production Convex backend. At both sizes, two recorded proofs were rejected. The tape skips led to membership card 003, then the third proof won Mr. Buttons back. The release papers showed “Won back” and hid the controls for printing. Both test cases were ended and their case and paper links expired.
 
 The hosted files matched the production build. Open Graph and Twitter pointed to the same 1200×630 image, which loaded at both sizes. An unsigned POST to `/photon/webhook` returned HTTP 401. The tests used no Groq checks and the daily counter stayed unchanged.
+
+### 2026-12-24 - 048840c
+
+Played the live Mr. Buttons demo in Chrome. After two recorded rejections and all three tapes, he joined the gang. The third proof won him back. The release papers showed the win and both links expired after cleanup. This run used no Groq checks.
+Captured the home page and membership card for the [walkthrough](README.md). Checked all 32 README links and images. The [75-second video plan](docs/demo-script.md) includes captions for the phone recording. The video has yet to be recorded.
+Type checking, all 362 tests and the build passed. The development tape lab played without credentials. A local privacy scan covered the tracked files and reachable Git history before publication.
