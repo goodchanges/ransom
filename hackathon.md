@@ -5,20 +5,20 @@
 - **What it does:** A chore game where a toy joins a gang if time runs out and can still be won back with proof.
 - **Live app:** not deployed
 - **Repo:** none
-- **Frontend:** not deployed
+- **Frontend:** Convex static hosting
 - **Convex deployment:** unknown
-- **Components:** @photon-ai/convex
+- **Components:** @photon-ai/convex, @convex-dev/static-hosting
 - **Partner stack:** convex, photon
-- **Convex features:** schema, indexes, live queries, mutations, scheduled functions, file storage, HTTP actions, actions, internal actions, React client, registered component
+- **Convex features:** schema, indexes, live queries, mutations, scheduled functions, file storage, HTTP actions, actions, internal actions, React client, static hosting, registered components
 - **Auth:** Other
 - **AI models:** qwen/qwen3.8-27b
 - **Started:** 2026-12-23T15:01:35Z
-- **Last updated:** 2026-12-23T19:52:45Z
+- **Last updated:** 2026-12-24T06:09:16Z
 
 ## Partner evidence
 
-- **Convex:** Cases use indexed live queries, atomic mutations, scheduled story changes and file storage. Verified on development (`convex/schema.ts`, `convex/cases.ts`, `convex/schedule.ts`, `convex/usage.ts`).
-- **Photon:** Received live Telegram messages, downloaded photos and sent an echo and a scheduled follow-up on development (`convex/convex.config.ts`, `convex/photon.ts`, `convex/http.ts`, `convex/agent.ts`).
+- **Convex:** The development site serves case links and uses indexed live queries, atomic mutations, scheduled story changes and file storage (`convex/http.ts`, `convex/cases.ts`, `convex/schedule.ts`).
+- **Photon:** A private Telegram game received photos, sent captioned toy pictures and delivered scheduled notes through the component outbox (`convex/photon.ts`, `convex/agent.ts`, `convex/lib/photonUpload.ts`, `convex/telegramDelivery.ts`).
 
 ## Log
 
@@ -112,3 +112,11 @@ Convex derives the check image from the tape upload, strips multipart APP2 metad
 All three toys and a portrait crop were within 0.026 per axis at displayed precision. We made 17 development photo calls, including one failed check. Real phone pictures remain untested.
 In Chrome at 360 × 740, Groq rejected a messy desk and accepted a clean desk with a spoon. The teddy was free after 36.5 seconds. Timings and rate headers are in `convex/README.md`.
 All 268 tests, type checking and the production build passed. Race, expiry and case-ending tests used simulated time and mocked responses.
+
+### 2026-12-24 - 1a34b63
+
+Private Telegram chats and the site use the same case engine. Ten-minute invitations work once. Real cases expire 30 days after the deadline. Chat quotas and message receipts protect concurrent photo checks (`convex/agent.ts`, `convex/usage.ts`, `convex/schedule.ts`).
+Convex static hosting served the development site. Chrome checked the Telegram button and case route at 360×740 and 1366×768. The one-off picture sender was removed after the tester confirmed the captioned teddy.
+Photon marked all 15 game messages sent. Kevin’s aside went out 224.764 seconds after opening and tape 2 at 450.495 seconds. The tester reported no duplicates. Phone receipt times and tape 1 playback remain unconfirmed (`docs/photon-findings.md`).
+Both sample desk photos failed the banana requirement. HONOUR freed the toy. STOP closed the old link. Fresh camera photos and a release by photo remain untested on Telegram.
+The phone test exposed a combined reply saved as a toy name. The bot now quotes the suggestion and asks again for a standalone confirmation or a name. All 307 tests, type checking and the production build passed. Only development was updated.
